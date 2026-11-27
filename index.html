@@ -85,6 +85,8 @@ details .than{padding:0 16px 16px}
 #xem-phieu .duoi{flex:1;overflow:auto}
 #xem-phieu .khung{margin:0 auto;overflow:hidden;background:#fff}
 #xem-phieu iframe{border:0;width:794px;height:1122px;transform-origin:0 0;display:block}
+#xem-phieu .chan{background:#fff;border-top:1px solid var(--vien);padding:10px 12px;max-height:55vh;overflow:auto}
+#xem-phieu .chan button{margin-top:8px}
 [hidden]{display:none}
 </style>
 </head>
@@ -177,10 +179,29 @@ function haiLan(nut, lam){
 }
 
 /* ---------- xem phiếu lương ---------- */
-function xemPhieu(html){
+function gioVN(s){ return s ? String(s).slice(11, 16) + ' ' + ngayVN(String(s).slice(0, 10)) : ''; }
+/* xn = {xacNhan, gui(dongY, ghiChu)} khi nhân viên xem phiếu của mình */
+function veXacNhan(o, xn){
+  var h = o.querySelector('.chan'), c = xn.xacNhan;
+  if (c && c.trangThai === 'DongY') { h.innerHTML = '<div class="bao ok" style="margin:0">✓ Bạn đã đồng ý bảng lương này lúc ' + gioVN(c.luc) + '.</div>'; return; }
+  h.innerHTML = (c ? '<div class="bao canh" style="margin:0 0 6px">Bạn đã báo chưa đúng: ' + esc(c.ghiChu) + '. Chờ quản lý kiểm tra.</div>' : '') +
+    '<label style="display:flex;gap:10px;align-items:flex-start;margin:0;color:var(--chu)"><input type="checkbox" id="xnDoc"><span>Tôi đã đọc và kiểm tra bảng lương này</span></label>' +
+    '<button id="xnY" disabled>Tôi đồng ý</button>' +
+    '<details style="margin-top:8px"><summary class="phu-chu" style="padding:6px 0">Có chỗ chưa đúng?</summary><input id="xnG" maxlength="200" placeholder="Ghi rõ chỗ chưa đúng" aria-label="Chỗ chưa đúng"><button class="phu" id="xnN">Gửi cho quản lý</button></details>' +
+    '<p id="xnT" class="xau" role="status"></p>';
+  el('xnDoc').onchange = function(){ el('xnY').disabled = !el('xnDoc').checked; };
+  var gui = function(nut, dongY){
+    bam(nut, 'xnT', function(){
+      return xn.gui(dongY, dongY ? '' : el('xnG').value).then(function(r){ xn.xacNhan = r.xacNhan; veXacNhan(o, xn); });
+    }).catch(function(){});
+  };
+  haiLan(el('xnY'), function(){ gui(el('xnY'), true); });
+  el('xnN').onclick = function(){ gui(el('xnN'), false); };
+}
+function xemPhieu(html, xn){
   var o = document.createElement('div');
   o.id = 'xem-phieu';
-  o.innerHTML = '<div class="tren"><button id="inP">In phiếu</button><button class="phu" id="dongP">Đóng</button></div><div class="duoi"><div class="khung"><iframe sandbox="allow-same-origin allow-modals" title="Phiếu lương"></iframe></div></div>';
+  o.innerHTML = '<div class="tren"><button id="inP">In phiếu</button><button class="phu" id="dongP">Đóng</button></div><div class="duoi"><div class="khung"><iframe sandbox="allow-same-origin allow-modals" title="Phiếu lương"></iframe></div></div>' + (xn ? '<div class="chan"></div>' : '');
   document.body.appendChild(o);
   var f = o.querySelector('iframe'), khung = o.querySelector('.khung');
   function co(){
@@ -199,8 +220,9 @@ function xemPhieu(html){
   };
   f.srcdoc = html;
   co(); window.addEventListener('resize', co);
+  if (xn) veXacNhan(o, xn);
   el('inP').onclick = function(){ f.contentWindow.focus(); f.contentWindow.print(); };
-  el('dongP').onclick = function(){ window.removeEventListener('resize', co); o.remove(); };
+  el('dongP').onclick = function(){ window.removeEventListener('resize', co); o.remove(); if (xn && xn.khiDong) xn.khiDong(); };
 }
 
 /* ---------- nhân viên: đăng ký và chấm công ---------- */
@@ -304,6 +326,7 @@ function manToi(thang){
 function veToi(khoa, r){
   var html = '<div class="dau"><small>Chấm công Đông Phú Quốc</small><h1>' + esc(r.hoTen) + '</h1>' +
     (r.vanPhong ? '<input id="thang" type="month" value="' + r.thang + '" aria-label="Chọn tháng">' : '<small>Nhân viên online: không chấm công.</small>') + '</div>';
+  if ((r.chuaXacNhan || []).length) html += '<button id="denPhieu" style="margin:0 0 12px">Bảng lương tháng ' + r.chuaXacNhan.map(ngayVN).join(', ') + ' chờ bạn xác nhận</button>';
   if (r.tong) html += tongThe(r.tong, r.quenToiDa) + '<div class="c"><h2>Từng ngày</h2>' + danhSachNgay(r.ngay) + '</div>';
   html += '<h2 style="margin:18px 4px 10px">Gửi đơn</h2>';
   if (r.vanPhong) {
@@ -323,7 +346,7 @@ function veToi(khoa, r){
     '<label for="uD">Lý do</label><input id="uD" maxlength="200"><button id="uG">Gửi phiếu tạm ứng</button><p id="uT" class="xau" role="status"></p>');
   html += gap('phieu', 'Phiếu lương của tôi', 'Chỉ phiếu đã chốt, cần nhập PIN',
     '<label for="plP">PIN</label><input id="plP" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
-    '<div id="plDs"></div><button id="plG">Xem phiếu lương</button><p id="plT" class="xau" role="status"></p>');
+    '<div id="plDs"></div><button id="plG">Xem phiếu lương</button><p id="plT" class="xau" role="status"></p>', 'g-phieu');
   var don = dsDon(r.giaiTrinh, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }) +
     dsDon(r.donNghi, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }) +
     dsDon(r.ungLuong, function(x){ return 'Tạm ứng ' + tien(x.soTien); });
@@ -338,12 +361,24 @@ function veToi(khoa, r){
   gui('gtG', 'gtT', function(){ return { viec: 'nv_giai_trinh', ngay: el('gtN').value, loai: el('gtL').value, lyDo: el('gtD').value }; });
   gui('nG', 'nT', function(){ return { viec: 'nv_xin_nghi', ngay: el('nN').value, loai: el('nL').value, lyDo: el('nD').value }; });
   gui('uG', 'uT', function(){ return { viec: 'nv_ung_luong', soTien: el('uS').value, lyDo: el('uD').value }; });
+  if (el('denPhieu')) el('denPhieu').onclick = function(){
+    el('g-phieu').open = true; el('g-phieu').scrollIntoView(); el('plP').focus();
+  };
   el('plG').onclick = function(){
     bam(el('plG'), 'plT', function(){
-      return goi({ viec: 'nv_phieu', khoaMay: khoa, pin: el('plP').value, thang: el('plM') ? el('plM').value : '' }).then(function(p){
+      var pin = el('plP').value, chon = el('plM') ? el('plM').value : (r.chuaXacNhan || []).slice(-1)[0] || '';
+      return goi({ viec: 'nv_phieu', khoaMay: khoa, pin: pin, thang: chon }).then(function(p){
         if (!p.thang.length) { el('plT').textContent = 'Chưa có tháng nào được chốt lương.'; return; }
         el('plDs').innerHTML = '<label for="plM">Tháng</label><select id="plM">' + p.thang.map(function(m){ return '<option value="' + m + '"' + (m === p.chon ? ' selected' : '') + '>Tháng ' + ngayVN(m) + '</option>'; }).join('') + '</select>';
-        xemPhieu(p.html);
+        var daDoi = false;
+        xemPhieu(p.html, {
+          xacNhan: p.xacNhan,
+          gui: function(dongY, ghiChu){
+            return goi({ viec: 'nv_xac_nhan', khoaMay: khoa, pin: pin, thang: p.chon, vanTay: p.vanTay, dongY: dongY, ghiChu: ghiChu })
+              .then(function(k){ daDoi = true; return k; });
+          },
+          khiDong: function(){ if (daDoi) manToi(r.thang); }
+        });
       });
     }).catch(function(){});
   };
@@ -486,8 +521,13 @@ function theNguoi(r, x, i){
         return '<label for="n' + i + '-' + o[0] + '">' + o[2] + '</label><input id="n' + i + '-' + o[0] + '" inputmode="' + (o[0] === 'slNgoaiGio' ? 'decimal' : 'numeric') + '" value="' + esc(hien) + '">';
       }).join('') + '<button data-luu="' + i + '">Lưu số đã nhập</button>';
   }
-  return '<details class="c" id="nv-' + esc(x.MaNV) + '"><summary><span class="t"><b>' + esc(x.hoTen) + '</b><small>' + esc(x.MaNV) + (online ? ' · online' : '') + (x.canhBao.length ? ' · <span class="xau">' + esc(x.canhBao.join(', ')) + '</span>' : '') + '</small></span><b style="white-space:nowrap">' + tien(x.ThucLinh) + '</b></summary>' +
-    '<div class="than">' + bang + nhap + '<button class="phu" data-xem="' + i + '">Xem phiếu lương</button>' +
+  var xn = x.xacNhan, nhanXn = '', ghiXn = '';
+  if (r.daChot) {
+    nhanXn = '<br>' + (!xn ? nhan('Chưa xác nhận', 'n-canh') : xn.trangThai === 'DongY' ? nhan('Đã đồng ý', 'n-tot') : nhan('Báo chưa đúng', 'n-loi'));
+    if (xn) ghiXn = '<div class="bao ' + (xn.trangThai === 'DongY' ? 'ok' : 'loi') + '">' + (xn.trangThai === 'DongY' ? 'Đồng ý lúc ' + gioVN(xn.luc) : 'Báo chưa đúng lúc ' + gioVN(xn.luc) + ': ' + esc(xn.ghiChu)) + '</div>';
+  }
+  return '<details class="c" id="nv-' + esc(x.MaNV) + '"><summary><span class="t"><b>' + esc(x.hoTen) + '</b><small>' + esc(x.MaNV) + (online ? ' · online' : '') + (x.canhBao.length ? ' · <span class="xau">' + esc(x.canhBao.join(', ')) + '</span>' : '') + '</small>' + nhanXn + '</span><b style="white-space:nowrap">' + tien(x.ThucLinh) + '</b></summary>' +
+    '<div class="than">' + ghiXn + bang + nhap + '<button class="phu" data-xem="' + i + '">Xem phiếu lương</button>' +
     (r.daChot ? '<button class="phu" data-pdf="' + i + '">' + (x.LinkPDF ? 'Tạo lại PDF' : 'Tạo PDF') + '</button>' + (x.LinkPDF ? '<a class="nho" target="_blank" rel="noopener" href="' + esc(x.LinkPDF) + '">Mở PDF trên Drive (tài khoản chủ)</a>' : '') : '') +
     '<p id="nvT' + i + '" class="xau" role="status"></p></div></details>';
 }
@@ -497,6 +537,7 @@ function veLuong(phien, r){
   var tong = r.nguoi.reduce(function(a, x){ return a + Number(x.ThucLinh || 0); }, 0);
   var html = '<div id="bl" class="dau"><small>Quản lý</small><h1>Bảng lương</h1><input id="thL" type="month" value="' + r.thang + '" aria-label="Chọn tháng"></div>' +
     '<div class="c">' + nhan(r.daChot ? 'Đã chốt' : 'Tạm tính', r.daChot ? 'n-tot' : 'n-canh') + dongSo('Số người', r.nguoi.length) + dongSo('Tổng thực lĩnh', tien(tong)) +
+    (r.daChot ? dongSo('Nhân viên đã đồng ý', r.nguoi.filter(function(x){ return x.xacNhan && x.xacNhan.trangThai === 'DongY'; }).length + '/' + r.nguoi.length) : '') +
     (r.chan.length ? '<div class="bao loi">Chưa chốt được:<br>• ' + r.chan.map(esc).join('<br>• ') + '</div>' : '') +
     (r.canXacNhan.length ? '<div class="bao canh">Cần xem lại:<br>• ' + r.canXacNhan.map(esc).join('<br>• ') + '</div>' : '') + '</div>' +
     r.nguoi.map(function(x, i){ return theNguoi(r, x, i); }).join('');
