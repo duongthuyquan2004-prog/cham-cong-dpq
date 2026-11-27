@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Thử chấm công – Đông Phú Quốc</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#FAF5F1;color:#141414;padding:16px;font-size:16px;line-height:1.45}
+.c{background:#fff;border:1px solid #EAE2DC;border-radius:12px;padding:16px;margin:0 auto 12px;max-width:460px}
+h1{font-size:19px;color:#AD3B11;margin-bottom:6px}
+#kq{font-size:24px;font-weight:800;text-align:center;padding:18px 8px;border-radius:10px;background:#eee}
+.ok{background:#E2F3E8 !important;color:#1F6B3F}.moi{background:#FFF2D9 !important;color:#8A5200}.loi{background:#FDE4E4 !important;color:#8E1B1B}
+small{color:#5C5550;display:block;margin-top:8px;word-break:break-word}
+input,button{font:inherit;width:100%;padding:12px;border-radius:8px;border:1px solid #ccc;margin-top:8px}
+button{background:#AD3B11;color:#fff;border:0;font-weight:700}
+button:active{opacity:.6}button:disabled{background:#8d8480}button.xong{background:#1F6B3F}
+#tb{font-size:18px;font-weight:700;padding:10px;border-radius:8px;text-align:center}#tb:empty{padding:0}
+</style>
+</head>
+<body>
+<div class="c"><h1>Thử nhớ điện thoại – trang ngoài</h1><small id="app" style="margin:0 0 8px;font-weight:700"></small><div id="kq">Đang kiểm tra…</div><small id="ct"></small><small id="tai"></small></div>
+<div class="c"><label for="ten">Tên máy (ví dụ: iPhone của Hà)</label><input id="ten" maxlength="40"><button id="gui" type="button" disabled>Lưu tên máy</button><small id="tb" role="status"></small></div>
+<script>
+/* Máy chủ là web app Apps Script. Địa chỉ này công khai, không phải bí mật. */
+var API = 'https://script.google.com/macros/s/AKfycbwITdQoID1KM9gAi4ko52yDGqRUKDNbZmTaPPwraQZfSr6xZjT9zbUD9Z69vDJkljgd/exec';
+var KHOA = 'ccNgoai1';
+var MO_LUC = Date.now();
+var THAM_SO = (new URLSearchParams(location.search).get('t') || '').slice(0, 20);
+var UA = navigator.userAgent;
+var MO_BANG = (/Zalo/i.test(UA) ? 'Zalo' : /CriOS/.test(UA) ? 'Chrome' : /FBAN|FBAV/.test(UA) ? 'Facebook' : /Edg/.test(UA) ? 'Edge' : /SamsungBrowser/.test(UA) ? 'trình duyệt Samsung' : /Chrome/.test(UA) ? 'Chrome' : /Safari/.test(UA) ? 'Safari' : 'trình duyệt khác') + (/iPhone|iPad/.test(UA) ? ' trên iPhone' : /Android/.test(UA) ? ' trên Android' : ' trên máy tính');
+function id(x){ return document.getElementById(x); }
+id('app').textContent = 'Đang mở bằng: ' + MO_BANG;
+
+function docLS(){ try{ return JSON.parse(localStorage.getItem(KHOA)); }catch(e){ return null; } }
+function ghiLS(v){ try{ localStorage.setItem(KHOA, JSON.stringify(v)); return true; }catch(e){ return false; } }
+function idb(ghi){
+  return new Promise(function(ok){
+    try{
+      var r = indexedDB.open(KHOA, 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('s'); };
+      r.onerror = function(){ ok(null); };
+      r.onsuccess = function(){
+        var tx = r.result.transaction('s', ghi ? 'readwrite' : 'readonly'), st = tx.objectStore('s');
+        var q = ghi ? st.put(ghi, 'd') : st.get('d');
+        tx.oncomplete = function(){ ok(ghi ? ghi : (q.result || null)); };
+        tx.onerror = function(){ ok(null); };
+      };
+    }catch(e){ ok(null); }
+    setTimeout(function(){ ok(null); }, 3000);
+  });
+}
+/* Gửi kiểu text/plain và không kèm cookie: không dính tài khoản Google đang đăng nhập trên máy */
+function goiMayChu(d){
+  var dung = new AbortController(), cho = setTimeout(function(){ dung.abort(); }, 20000);
+  return fetch(API, { method: 'POST', body: JSON.stringify(d), credentials: 'omit', redirect: 'follow', signal: dung.signal })
+    .then(function(r){ if (!r.ok) throw new Error('máy chủ báo mã ' + r.status); return r.json(); })
+    .then(function(j){ if (!j.ok) throw new Error(j.loi || 'máy chủ từ chối'); return j; })
+    .finally(function(){ clearTimeout(cho); });
+}
+var ttin = {};
+function bao(chu, kieu){ var el = id('tb'); el.textContent = chu; el.className = kieu || ''; }
+function nut(chu, khoa, kieu){ var n = id('gui'); n.textContent = chu; n.disabled = !!khoa; n.className = kieu || ''; }
+/* bam = true khi người dùng bấm nút; false là lượt tự gửi lúc mở trang */
+function gui(bam){
+  ttin.ten = id('ten').value;
+  if (bam) { nut('Đang lưu…', true); bao('Đang gửi lên máy chủ, chờ vài giây'); }
+  goiMayChu(ttin).then(function(r){
+    if (bam) { nut('ĐÃ LƯU ✓', false, 'xong'); bao('Đã lưu tên "' + (ttin.ten || 'chưa đặt tên') + '" lúc ' + r.gio, 'ok'); }
+    else { id('tai').textContent = 'Máy chủ đã ghi lượt mở này lúc ' + r.gio + ' (sau ' + Math.round((Date.now() - MO_LUC) / 100) / 10 + ' giây).'; }
+  }).catch(function(e){
+    var chu = 'Chưa gửi được: ' + (e.name === 'AbortError' ? 'quá 20 giây không trả lời' : e.message) + '. Kiểm tra mạng rồi thử lại.';
+    if (bam) { nut('Lưu tên máy', false); bao(chu, 'loi'); } else { id('tai').textContent = chu; }
+  });
+}
+idb().then(function(b){
+  var a = docLS(), cu = a || b;
+  var d = cu || { ma: Math.random().toString(36).slice(2, 8).toUpperCase(), tao: new Date().toLocaleString('vi-VN'), lan: 0, ten: '' };
+  d.lan++;
+  var lsOk = ghiLS(d);
+  idb(d);
+  var nho = cu ? ('nhớ: ' + (a ? 'LS ' : '') + (b ? 'IDB' : '')) : 'máy mới';
+  var el = id('kq');
+  el.textContent = cu ? 'ĐÃ NHỚ máy này – mã ' + d.ma + ' – lần ' + d.lan : 'MÁY MỚI – mã ' + d.ma;
+  el.className = cu ? 'ok' : 'moi';
+  if (!lsOk) { el.textContent = 'Trình duyệt không cho lưu'; el.className = 'loi'; nho = 'không lưu được'; }
+  id('ten').value = d.ten || '';
+  id('ct').textContent = 'Tạo lúc ' + d.tao + '. Cách mở: ' + nho + '. Tham số link: ' + (THAM_SO || 'không có');
+  ttin = { ma: d.ma, lan: d.lan, nho: nho + ' [ngoai]' + (THAM_SO ? ' t=' + THAM_SO : ''), may: UA, moLuc: MO_LUC };
+  nut('Lưu tên máy', false);
+  id('gui').onclick = function(){ d.ten = id('ten').value; ghiLS(d); idb(d); gui(true); };
+  id('ten').oninput = function(){ nut('Lưu tên máy', false); bao(''); };
+  gui(false);
+});
+</script>
+</body>
+</html>
