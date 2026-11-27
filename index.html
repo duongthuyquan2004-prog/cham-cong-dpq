@@ -134,6 +134,7 @@ function cham(khoa, t){
     var dong = vao ? (r.tre ? 'Trễ ' + phutChu(r.tre) : 'Đúng giờ')
       : (r.som ? 'Về sớm ' + phutChu(r.som) : r.vuot ? 'Giờ vượt hôm nay ' + phutChu(r.vuot) : 'Đúng giờ');
     if (r.thieuVao) dong += '. Hôm nay chưa có lượt VÀO';
+    if (r.luotThang) dong += '. Lượt trễ/về sớm thứ ' + r.luotThang + ' trong tháng';
     ve(the((vao ? 'VÀO ' : 'RA ') + esc(r.gio) + '<br>' + esc(dong), xau ? 'canh' : 'ok',
       '<p style="text-align:center">' + esc(r.hoTen) + '</p>' + (!vao && r.som ? '<small>Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : '')) + CHAN);
   });
@@ -178,9 +179,11 @@ function manQuanLy(){
     }).join('') + '</table><small>Chữ đỏ: đi trễ hoặc về sớm.</small>' : '<p>Chưa có nhân viên văn phòng trong Sheet.</p>';
     ve('<div class="c"><h2>Điện thoại chờ duyệt</h2>' + cho + '<p id="tb" class="xau" role="status"></p></div>' +
       '<div class="c"><h2>Hôm nay ' + esc(r.ngay.split('-').reverse().join('/')) + '</h2>' + hom + '</div>' +
+      '<div class="c"><h2>Tổng hợp tháng</h2><input id="thang" type="month" value="' + esc(r.ngay.slice(0, 7)) + '" aria-label="Chọn tháng"><button class="phu" id="xem">Xem tổng hợp</button><div id="th" role="status"></div></div>' +
       '<div class="c"><button id="lai">Tải lại</button><button class="phu" id="ra">Đăng xuất</button></div>' +
       '<a class="nho" href="?man=qr">Mở màn hình QR</a><a class="nho" href="' + location.pathname + '">Trang nhân viên</a>');
     el('lai').onclick = manQuanLy;
+    el('xem').onclick = function(){ xemThang(phien); };
     el('ra').onclick = function(){ thoat(phien, 'dpqQL'); };
     M.querySelectorAll('button[data-i]').forEach(function(b){
       b.onclick = function(){
@@ -195,6 +198,30 @@ function manQuanLy(){
     if (e.hetPhien) { ghiLS('dpqQL', null); return formQuanLy('ql', function(){ manQuanLy(); }, e.message); }
     hongRoi(e);
   });
+}
+
+function tien(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ'; }
+function xemThang(phien){
+  var nut = el('xem'); nut.disabled = true; nut.textContent = 'Đang tính…';
+  goi({ viec: 'ql_thang', phien: phien, thang: el('thang').value }).then(function(r){
+    var canh = r.nguoi.some(function(x){ return x.tong.chuaChinhThuc; }) ?
+      '<p class="xau">Đang thử: chưa đặt ngày bắt đầu chính thức nên chưa tính vắng.</p>' : '';
+    el('th').innerHTML = canh + (r.nguoi.map(function(x){
+      var t = x.tong;
+      return '<div class="hang"><b>' + esc(x.hoTen) + '</b> (' + esc(x.maNV) + ')<table>' +
+        '<tr><td>Công tính lương</td><td><b>' + t.congTinhLuong + '</b> (đi làm ' + t.congThucTe + (t.congNghiChung ? ', nghỉ chung ' + t.congNghiChung : '') + ', phép ' + t.congPhep + ', cộng thêm ' + t.congCongThem + ')</td></tr>' +
+        '<tr><td>Trễ + về sớm</td><td>' + t.soLuotTre + ' lượt</td></tr>' +
+        '<tr><td>Vắng</td><td>' + t.vang + ' ngày</td></tr>' +
+        '<tr><td>Nghỉ đột xuất</td><td>' + t.soNghiDotXuat + ' lần' + (t.quyDoi ? ' (có ' + t.quyDoi + ' quy đổi từ trễ)' : '') + '</td></tr>' +
+        '<tr><td>Tiền phạt</td><td' + (t.tongPhat ? ' class="xau"' : '') + '>' + tien(t.tongPhat) + '</td></tr>' +
+        '<tr><td>Giờ vượt</td><td>' + phutChu(t.phutVuot) + '</td></tr>' +
+        (t.choDuyet ? '<tr><td>Chờ duyệt</td><td class="xau">' + t.choDuyet + ' ngày giải trình</td></tr>' : '') +
+        '</table></div>';
+    }).join('') || '<p>Không có nhân viên văn phòng trong tháng này.</p>') + '<small>Số tạm tính đến hôm nay.</small>';
+  }).catch(function(e){
+    if (e.hetPhien) { ghiLS('dpqQL', null); return formQuanLy('ql', function(){ manQuanLy(); }, e.message); }
+    el('th').innerHTML = '<p class="xau">' + esc(e.message) + '</p>';
+  }).then(function(){ nut.disabled = false; nut.textContent = 'Xem tổng hợp'; });
 }
 
 /* ---------- màn hình QR ---------- */
