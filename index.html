@@ -266,27 +266,38 @@ function ganCai(){
   n.hidden = !loiMoiCai;
   n.onclick = function(){ if (loiMoiCai) { loiMoiCai.prompt(); loiMoiCai = null; n.hidden = true; } };
 }
-function formDangKy(khoa, truoc){
-  ve((truoc || '') + dauApp('Đăng nhập') + '<div class="c"><p style="margin-top:0">Đăng nhập một lần, app nhớ luôn. Lần đầu cần quản lý duyệt điện thoại.</p>' +
-    '<label for="ma">Mã nhân viên hoặc họ tên</label><input id="ma" autocomplete="off" maxlength="60">' +
+/* xuat = {hoTen} khi máy đã duyệt và người dùng đã đăng xuất */
+function formDangKy(khoa, xuat){
+  ve(dauApp(xuat ? 'Đăng nhập lại' : 'Đăng nhập') + '<div class="c"><p style="margin-top:0">' +
+    (xuat ? 'Máy này đã được duyệt. Nhập đúng PIN là vào ngay.' : 'Đăng nhập một lần, app nhớ luôn. Lần đầu cần quản lý duyệt điện thoại.') + '</p>' +
+    '<label for="ma">Mã nhân viên hoặc họ tên</label><input id="ma" autocomplete="off" maxlength="60" value="' + esc(xuat && xuat.hoTen || '') + '">' +
     '<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
-    '<label for="ten">Tên máy (ví dụ: iPhone của Hà)</label><input id="ten" maxlength="40">' +
+    (xuat ? '' : '<label for="ten">Tên máy (ví dụ: iPhone của Hà)</label><input id="ten" maxlength="40">') +
     '<button id="gui">Đăng nhập</button><p id="tb" role="status"></p></div>' + theCai() + CHAN);
   ganCai();
   el('gui').onclick = function(){
     bam(el('gui'), 'tb', function(){
-      return goi({ viec: 'dang_ky', khoaMay: khoa, maNV: el('ma').value.trim(), pin: el('pin').value, tenMay: el('ten').value, moBang: (LA_APP ? 'App ' : '') + MO_BANG })
+      return goi({ viec: 'dang_ky', khoaMay: khoa, maNV: el('ma').value.trim(), pin: el('pin').value, tenMay: el('ten') ? el('ten').value : '', moBang: (LA_APP ? 'App ' : '') + MO_BANG })
         .then(function(r){ manTrangThai(khoa, r); });
     }).catch(function(){});
   };
 }
 function manTrangThai(khoa, r){
   if (r.tb === 'chua') return formDangKy(khoa);
+  if (r.tb === 'dangxuat') return formDangKy(khoa, r);
   if (r.tb === 'cho') { ve(dauApp(r.hoTen) + the('Chờ quản lý duyệt', 'canh', '<p>Điện thoại đã gửi đăng ký. Duyệt xong thì bấm Kiểm tra lại.</p><button onclick="location.reload()">Kiểm tra lại</button>') + theCai() + CHAN); return ganCai(); }
   ve(dauApp(r.hoTen) + '<button class="quet" id="quet" style="margin:0 0 12px">' + HINH_QUET + 'Quét mã QR chấm công</button>' +
-    '<a class="nut phu" href="?man=toi" style="margin:0 0 12px;background:#fff">Công của tôi, gửi đơn, phiếu lương</a>' + theCai() + CHAN);
+    '<a class="nut phu" href="?man=toi" style="margin:0 0 12px;background:#fff">Công của tôi, gửi đơn, phiếu lương</a>' +
+    (r.moQr ? '<a class="nut phu" href="?man=qr" style="margin:0 0 12px;background:#fff">Mở màn hình QR cho mọi người quét</a>' : '') + theCai() +
+    '<button class="phu" id="nvRa" style="margin:0;background:#fff">Đăng xuất</button><p id="nvRaT" class="xau" role="status"></p>' + CHAN);
   ganCai();
   el('quet').onclick = function(){ moMayQuet(khoa); };
+  haiLan(el('nvRa'), function(){
+    bam(el('nvRa'), 'nvRaT', function(){
+      ghiLS('dpqQR', null); /* đăng xuất thì tắt luôn màn hình QR trên máy này */
+      return goi({ viec: 'nv_dang_xuat', khoaMay: khoa }).then(function(){ formDangKy(khoa, { hoTen: r.hoTen }); });
+    }).catch(function(){});
+  });
 }
 
 /* ---------- quét QR ngay trong app ---------- */
@@ -438,7 +449,7 @@ function cham(khoa, t){
     return goi({ viec: 'cham', khoaMay: khoa, t: t, lat: g.lat, lng: g.lng, cx: g.cx });
   }).then(function(r){
     history.replaceState(null, '', location.pathname);
-    if (r.kq === 'ThietBiLa') return manTrangThai(khoa, r.tb === 'cho' ? { tb: 'cho', hoTen: '' } : { tb: 'chua' });
+    if (r.kq === 'ThietBiLa') return manTrangThai(khoa, { tb: r.tb, hoTen: '' });
     if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>' + NUT_CHINH) + CHAN);
     if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>') + CHAN);
     if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>' + NUT_CHINH) + CHAN);
@@ -496,7 +507,7 @@ function manToi(thang){
   ve(the('Đang tải…', ''));
   khoaMay().then(function(khoa){
     return goi({ viec: 'nv_thang', khoaMay: khoa, thang: thang }).then(function(r){ veToi(khoa, r); });
-  }).catch(hongRoi);
+  }).catch(function(e){ ve(the(esc(e.message), 'loi', '<button onclick="location.reload()">Thử lại</button>' + NUT_CHINH)); });
 }
 function veToi(khoa, r){
   var html = '<div class="dau"><small>Chấm công Đông Phú Quốc</small><h1>' + esc(r.hoTen) + '</h1>' +
@@ -562,7 +573,7 @@ function veToi(khoa, r){
 /* ---------- quản lý ---------- */
 function formQuanLy(loai, sau, loiChu){
   ve('<div class="c"><h1>' + (loai === 'qr' ? 'Màn hình QR văn phòng' : 'Quản lý') + '</h1>' +
-    '<label for="ma">Mã quản lý hoặc kế toán</label><input id="ma" autocapitalize="characters" autocomplete="off" maxlength="20">' +
+    '<label for="ma">' + (loai === 'qr' ? 'Mã nhân viên được mở QR' : 'Mã quản lý hoặc kế toán') + '</label><input id="ma" autocapitalize="characters" autocomplete="off" maxlength="20">' +
     '<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
     '<button id="vao">Đăng nhập</button><p id="tb" class="xau" role="status">' + esc(loiChu || '') + '</p></div>' +
     '<a class="nho" href="' + location.pathname + '">Trang nhân viên</a>');
@@ -881,7 +892,7 @@ function veLuong(phien, r){
 
 /* ---------- quản lý nhân viên ---------- */
 var NHOM_NV = [['VanPhong', 'Vận hành (có chấm công)'], ['Online', 'Online (không chấm công)'], ['ThuNghiem', 'Máy thử']];
-var TEN_VAI = { NhanVien: 'Nhân viên', KeToan: 'Kế toán', QuanLy: 'Admin' };
+var TEN_VAI = { NhanVien: 'Nhân viên', MoQR: 'Nhân viên được mở QR', KeToan: 'Kế toán', QuanLy: 'Admin' };
 function chon(id, ds, giaTri, khoaLai){
   return '<select id="' + id + '"' + (khoaLai ? ' disabled' : '') + '>' + ds.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === giaTri ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
 }
