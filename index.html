@@ -6,6 +6,12 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Chấm công – Đông Phú Quốc</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#AD3B11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chấm công">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
 <style>
 :root{--do:#AD3B11;--chu:#141414;--mo:#6B625C;--vien:#EAE2DC;--nen:#F8F3EF;--xanh:#2A438A;--xanhn:#E9EDF8;--tot:#1F6B3F;--totn:#E2F3E8;--canh:#8A5200;--canhn:#FFF2D9;--loi:#8E1B1B;--loin:#FDE4E4}
@@ -87,6 +93,15 @@ details .than{padding:0 16px 16px}
 #xem-phieu iframe{border:0;width:794px;height:1122px;transform-origin:0 0;display:block}
 #xem-phieu .chan{background:#fff;border-top:1px solid var(--vien);padding:10px 12px;max-height:55vh;overflow:auto}
 #xem-phieu .chan button{margin-top:8px}
+/* màn chính của app */
+.hieu{display:flex;align-items:center;gap:14px}.hieu img{width:56px;height:56px;border-radius:14px;background:#fff;flex:none}
+button.quet{min-height:150px;font-size:21px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+button.quet svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#may-quet{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column;color:#fff;text-align:center}
+#may-quet .khung{flex:1;position:relative;overflow:hidden}
+#may-quet video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#may-quet .o-ngam{position:absolute;left:50%;top:50%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+#may-quet p{margin:0;padding:12px}#may-quet button{margin:0 12px 16px;width:auto}
 [hidden]{display:none}
 </style>
 </head>
@@ -228,23 +243,114 @@ function xemPhieu(html, xn){
 /* ---------- nhân viên: đăng ký và chấm công ---------- */
 var CHAN = '<a class="nho" href="?man=ql">Quản lý</a>';
 var NUT_TOI = '<a class="nut" href="?man=toi">Xem công của tôi, gửi đơn</a>';
+var HINH_QUET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 14v2"/></svg>';
+var NUT_CHINH = '<a class="nut phu" href="' + location.pathname + '">Về màn hình chính</a>';
+var LA_APP = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+var loiMoiCai = null;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); loiMoiCai = e; var n = el('caiNgay'); if (n) n.hidden = false; });
+function dauApp(ten){
+  return '<div class="dau hieu"><img src="icon-192.png" alt=""><div><small>Chấm công Đông Phú Quốc</small><h1>' + esc(ten || 'Xin chào') + '</h1></div></div>';
+}
+function theCai(){
+  if (LA_APP) return '';
+  var cach = /iPhone|iPad/.test(UA)
+    ? 'Mở trang này bằng <b>Safari</b> → bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên) → <b>Thêm vào MH chính</b>.'
+    : (/Zalo/i.test(UA) ? 'Bấm <b>⋮</b> → <b>Mở bằng trình duyệt</b> (Chrome). Rồi trong Chrome: ' : 'Trong Chrome: ') + 'bấm <b>⋮</b> → <b>Thêm vào màn hình chính</b> (hoặc <b>Cài đặt ứng dụng</b>).';
+  return '<details class="c"><summary><span class="t"><b>Cài app lên màn hình chính</b><small>Mở nhanh bằng biểu tượng logo</small></span></summary><div class="than"><p>' + cach + '</p>' +
+    '<p>Mở app từ biểu tượng, đăng nhập một lần. Quản lý duyệt lại một lần nữa.</p><button id="caiNgay" hidden>Cài ngay</button></div></details>';
+}
+function ganCai(){
+  var n = el('caiNgay');
+  if (!n) return;
+  n.hidden = !loiMoiCai;
+  n.onclick = function(){ if (loiMoiCai) { loiMoiCai.prompt(); loiMoiCai = null; n.hidden = true; } };
+}
 function formDangKy(khoa, truoc){
-  ve((truoc || '') + '<div class="c"><h1>Đăng ký điện thoại</h1><p>Làm một lần. Sau đó quản lý duyệt.</p>' +
-    '<label for="ma">Mã nhân viên</label><input id="ma" autocapitalize="characters" autocomplete="off" maxlength="20">' +
+  ve((truoc || '') + dauApp('Đăng nhập') + '<div class="c"><p style="margin-top:0">Đăng nhập một lần, app nhớ luôn. Lần đầu cần quản lý duyệt điện thoại.</p>' +
+    '<label for="ma">Mã nhân viên hoặc họ tên</label><input id="ma" autocomplete="off" maxlength="60">' +
     '<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
     '<label for="ten">Tên máy (ví dụ: iPhone của Hà)</label><input id="ten" maxlength="40">' +
-    '<button id="gui">Gửi đăng ký</button><p id="tb" role="status"></p></div>' + CHAN);
+    '<button id="gui">Đăng nhập</button><p id="tb" role="status"></p></div>' + theCai() + CHAN);
+  ganCai();
   el('gui').onclick = function(){
     bam(el('gui'), 'tb', function(){
-      return goi({ viec: 'dang_ky', khoaMay: khoa, maNV: el('ma').value.trim(), pin: el('pin').value, tenMay: el('ten').value, moBang: MO_BANG })
+      return goi({ viec: 'dang_ky', khoaMay: khoa, maNV: el('ma').value.trim(), pin: el('pin').value, tenMay: el('ten').value, moBang: (LA_APP ? 'App ' : '') + MO_BANG })
         .then(function(r){ manTrangThai(khoa, r); });
     }).catch(function(){});
   };
 }
 function manTrangThai(khoa, r){
   if (r.tb === 'chua') return formDangKy(khoa);
-  if (r.tb === 'cho') return ve(the('Chờ quản lý duyệt', 'canh', '<p>' + (r.hoTen ? esc(r.hoTen) + ', điện' : 'Điện') + ' thoại đã gửi đăng ký. Duyệt xong thì quét lại mã QR để chấm công.</p><button onclick="location.reload()">Kiểm tra lại</button>') + CHAN);
-  ve(the('Điện thoại đã đăng ký', 'ok', '<p>Xin chào <b>' + esc(r.hoTen) + '</b>. Để chấm công, dùng <b>' + (/Zalo/.test(UA) ? 'Zalo' : 'cùng ứng dụng này') + '</b> quét mã QR trên màn hình ở văn phòng.</p>' + NUT_TOI) + CHAN);
+  if (r.tb === 'cho') { ve(dauApp(r.hoTen) + the('Chờ quản lý duyệt', 'canh', '<p>Điện thoại đã gửi đăng ký. Duyệt xong thì bấm Kiểm tra lại.</p><button onclick="location.reload()">Kiểm tra lại</button>') + theCai() + CHAN); return ganCai(); }
+  ve(dauApp(r.hoTen) + '<button class="quet" id="quet" style="margin:0 0 12px">' + HINH_QUET + 'Quét mã QR chấm công</button>' +
+    '<a class="nut phu" href="?man=toi" style="margin:0 0 12px;background:#fff">Công của tôi, gửi đơn, phiếu lương</a>' + theCai() + CHAN);
+  ganCai();
+  el('quet').onclick = function(){ moMayQuet(khoa); };
+}
+
+/* ---------- quét QR ngay trong app ---------- */
+function napJsQR(){
+  if (window.jsQR) return Promise.resolve();
+  return new Promise(function(ok, hong){
+    var s = document.createElement('script');
+    s.src = 'jsQR.js';
+    s.onload = function(){ ok(); };
+    s.onerror = function(){ s.remove(); hong(new Error('Chưa tải được bộ đọc mã. Kiểm tra mạng rồi thử lại.')); };
+    document.head.appendChild(s);
+  });
+}
+/* chỉ nhận mã QR trỏ về đúng trang này */
+function maTrongQR(chu){
+  try {
+    var u = new URL(chu), gon = function(p){ return p.replace(/index\.html$/, ''); };
+    var t = u.searchParams.get('t') || '';
+    return u.origin === location.origin && gon(u.pathname) === gon(location.pathname) && /^[a-f0-9]{8}$/.test(t) ? t : '';
+  } catch (e) { return ''; }
+}
+function docKhung(video, vai){
+  var w = video.videoWidth, h = video.videoHeight;
+  if (!w || !h) return '';
+  var s = Math.min(1, 800 / Math.max(w, h));
+  vai.width = Math.round(w * s); vai.height = Math.round(h * s);
+  var ve2 = vai.getContext('2d', { willReadFrequently: true });
+  ve2.drawImage(video, 0, 0, vai.width, vai.height);
+  var anh = ve2.getImageData(0, 0, vai.width, vai.height);
+  var kq = window.jsQR(anh.data, anh.width, anh.height, { inversionAttempts: 'dontInvert' });
+  return kq ? kq.data : '';
+}
+function moMayQuet(khoa){
+  var o = document.createElement('div');
+  o.id = 'may-quet';
+  o.innerHTML = '<p id="mqT" role="status">Đang mở camera…</p><div class="khung"><video playsinline muted autoplay></video><div class="o-ngam"></div></div><button id="mqD">Đóng</button>';
+  document.body.appendChild(o);
+  var video = o.querySelector('video'), vai = document.createElement('canvas'), luong = null, hen = null, dong = false;
+  function tat(){
+    dong = true; clearTimeout(hen);
+    if (luong) luong.getTracks().forEach(function(t){ t.stop(); });
+    document.removeEventListener('visibilitychange', an);
+    o.remove();
+  }
+  function an(){ if (document.hidden) tat(); }
+  function bao(chu){ if (!dong) el('mqT').textContent = chu; }
+  document.addEventListener('visibilitychange', an);
+  el('mqD').onclick = tat;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return bao('Ứng dụng này không mở được camera. Mở trang bằng Chrome (Android) hoặc Safari (iPhone).');
+  Promise.all([napJsQR(), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function(s){
+    if (dong) return s.getTracks().forEach(function(t){ t.stop(); });
+    luong = s; video.srcObject = s; return video.play();
+  })]).then(function(){
+    bao('Đưa mã QR trên màn hình văn phòng vào ô vuông');
+    (function lap(){
+      if (dong) return;
+      var chu = docKhung(video, vai), t = chu && maTrongQR(chu);
+      if (t) { tat(); return cham(khoa, t).catch(hongRoi); }
+      if (chu) bao('Đây không phải mã chấm công.');
+      hen = setTimeout(lap, 200);
+    })();
+  }).catch(function(e){
+    bao(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Bạn chưa cho phép dùng camera. Bật quyền camera cho trang này rồi thử lại.'
+      : e && e.name === 'NotFoundError' ? 'Máy này không có camera.' : (e && e.message) || 'Không mở được camera.');
+  });
 }
 function toaDo(){
   return new Promise(function(ok){
@@ -264,16 +370,16 @@ function cham(khoa, t){
   }).then(function(r){
     history.replaceState(null, '', location.pathname);
     if (r.kq === 'ThietBiLa') return manTrangThai(khoa, r.tb === 'cho' ? { tb: 'cho', hoTen: '' } : { tb: 'chua' });
-    if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>') + CHAN);
+    if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>' + NUT_CHINH) + CHAN);
     if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>') + CHAN);
-    if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>') + CHAN);
+    if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>' + NUT_CHINH) + CHAN);
     var vao = r.loai === 'VAO', xau = r.tre > 0 || r.som > 0 || r.thieuVao;
     var dong = vao ? (r.tre ? 'Trễ ' + phutChu(r.tre) : 'Đúng giờ')
       : (r.som ? 'Về sớm ' + phutChu(r.som) : r.vuot ? 'Giờ vượt hôm nay ' + phutChu(r.vuot) : 'Đúng giờ');
     if (r.thieuVao) dong += '. Hôm nay chưa có lượt VÀO';
     if (r.luotThang) dong += '. Lượt trễ/về sớm thứ ' + r.luotThang + ' trong tháng';
     ve(the((vao ? 'VÀO ' : 'RA ') + esc(r.gio) + '<br>' + esc(dong), xau ? 'canh' : 'ok',
-      '<p style="text-align:center">' + esc(r.hoTen) + '</p>' + (!vao && r.som ? '<small>Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : '') + NUT_TOI) + CHAN);
+      '<p style="text-align:center">' + esc(r.hoTen) + '</p>' + (!vao && r.som ? '<small>Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : '') + NUT_TOI + NUT_CHINH) + CHAN);
   });
 }
 function manNhanVien(){
