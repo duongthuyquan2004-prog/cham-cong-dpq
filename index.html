@@ -425,6 +425,7 @@ function manQuanLy(){
     }).join('') + '</table><small>Chữ đỏ: đi trễ hoặc về sớm.</small>' : '<small>Chưa có nhân viên chấm công trong Sheet.</small>';
     ve((r.nhacChot ? '<div class="bao canh" style="margin:0 0 12px">Lương tháng ' + ngayVN(r.nhacChot) + ' chưa chốt.</div>' : '') +
       '<a class="nut" href="?man=luong" style="margin:0 0 12px">Bảng lương, lỗi vi phạm, sửa công</a>' +
+      '<a class="nut phu" href="?man=nv" style="margin:0 0 12px;background:#fff">Nhân viên: thêm, sửa, đặt PIN</a>' +
       '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p></div>' +
       (r.laAdmin ? '<div class="c"><h2>Điện thoại chờ duyệt</h2>' + cho + '<p id="tb" class="xau" role="status"></p></div>' : '') +
       '<div class="c"><h2>Hôm nay ' + esc(ngayVN(r.ngay)) + '</h2>' + hom + '</div>' +
@@ -703,6 +704,79 @@ function veLuong(phien, r){
   }
 }
 
+/* ---------- quản lý nhân viên ---------- */
+var NHOM_NV = [['VanPhong', 'Vận hành (có chấm công)'], ['Online', 'Online (không chấm công)'], ['ThuNghiem', 'Máy thử']];
+var TEN_VAI = { NhanVien: 'Nhân viên', KeToan: 'Kế toán', QuanLy: 'Admin' };
+function chon(id, ds, giaTri, khoaLai){
+  return '<select id="' + id + '"' + (khoaLai ? ' disabled' : '') + '>' + ds.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === giaTri ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+}
+function truong(id, ten, than){ return '<label for="' + id + '">' + ten + '</label>' + than; }
+function formNV(p, n, admin){
+  var o = function(k, them){ return '<input id="' + p + k + '" value="' + esc(n[k] || '') + '" ' + (them || '') + '>'; };
+  var tienO = function(k){ return '<input id="' + p + k + '" inputmode="numeric" value="' + esc(Number(n[k]) ? so(n[k]) : (n[k] || '')) + '">'; };
+  var vai = Object.keys(TEN_VAI).map(function(k){ return [k, TEN_VAI[k]]; });
+  return (n.moi ? truong(p + 'maNV', 'Mã nhân viên (ví dụ NV16)', o('maNV', 'maxlength="10" autocapitalize="characters" autocomplete="off"')) : '') +
+    truong(p + 'hoTen', 'Họ tên', o('hoTen', 'maxlength="60" autocomplete="off"')) +
+    truong(p + 'chucDanh', 'Chức danh', o('chucDanh', 'maxlength="40" autocomplete="off"')) +
+    truong(p + 'loaiNV', 'Nhóm', chon(p + 'loaiNV', NHOM_NV, n.loaiNV)) +
+    truong(p + 'vaiTro', 'Vai trò' + (admin ? '' : ' (chỉ Admin đổi được)'), chon(p + 'vaiTro', vai, n.vaiTro, !admin)) +
+    truong(p + 'luongCoBan', 'Lương cơ bản (đồng)', tienO('luongCoBan')) +
+    truong(p + 'bhxhThang', 'BHXH mỗi tháng (đồng)', tienO('bhxhThang')) +
+    '<div class="hai"><div>' + truong(p + 'ngayVaoLam', 'Ngày vào làm', o('ngayVaoLam', 'type="date"')) + '</div><div>' + truong(p + 'ngayNghiViec', 'Ngày nghỉ việc', o('ngayNghiViec', 'type="date"')) + '</div></div>' +
+    (n.moi ? '' : truong(p + 'trangThai', 'Trạng thái', chon(p + 'trangThai', [['Đang làm', 'Đang làm'], ['Nghỉ việc', 'Nghỉ việc']], n.trangThai))) +
+    truong(p + 'pin', n.coPin ? 'PIN mới (để trống = giữ PIN cũ)' : 'PIN (4 đến 8 số)', '<input id="' + p + 'pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8">') +
+    '<button data-nv="' + p + '">' + (n.moi ? 'Thêm nhân viên' : 'Lưu thay đổi') + '</button><p id="' + p + 'T" class="xau" role="status"></p>';
+}
+function manNV(thongBao){
+  var phien = docLS('dpqQL');
+  if (!phien) return formQuanLy('ql', function(){ manNV(); });
+  if (!el('dsnv')) ve(the('Đang tải…', ''));
+  var giu = window.scrollY;
+  return goi({ viec: 'ql_nv_ds', phien: phien }).then(function(r){ veNV(phien, r, thongBao); window.scrollTo(0, thongBao ? 0 : giu); })
+    .catch(function(e){ loiQuanLy(e, function(){ manNV(); }); });
+}
+function veNV(phien, r, thongBao){
+  var nguoi = {}, soThe = 0;
+  var theNV = function(x){
+    var p = 'e' + (soThe++) + '_';
+    nguoi[p] = x;
+    var nhanThe = nhan(TEN_VAI[x.vaiTro] || x.vaiTro, x.vaiTro === 'NhanVien' ? '' : 'n-xanh') + ' ' +
+      (x.trangThai === 'Nghỉ việc' ? nhan('Nghỉ việc', 'n-loi') : x.coMay ? nhan('Đã có điện thoại', 'n-tot') : x.coPin ? nhan('Chưa đăng ký máy', 'n-canh') : nhan('Chưa có PIN', 'n-loi'));
+    return '<details class="c" id="m-' + esc(x.maNV) + '"><summary><span class="t"><b>' + esc(x.hoTen) + '</b><small>' + esc(x.maNV) + (x.chucDanh ? ' · ' + esc(x.chucDanh) : '') + '</small>' + nhanThe + '</span></summary><div class="than">' +
+      (x.suaDuoc ? formNV(p, x, r.laAdmin) : '<small>Chỉ Admin sửa được tài khoản này.</small>') + '</div></details>';
+  };
+  var nhomDs = function(ten, loc){
+    var ds = r.ds.filter(loc);
+    return ds.length ? '<h2 style="margin:18px 4px 10px">' + ten + ' (' + ds.length + ')</h2>' + ds.map(theNV).join('') : '';
+  };
+  var conLam = function(x){ return x.trangThai !== 'Nghỉ việc'; };
+  nguoi.t_ = { moi: true, coPin: false };
+  var html = '<div id="dsnv" class="dau"><small>' + (r.laAdmin ? 'Admin' : 'Kế toán') + '</small><h1>Nhân viên</h1></div>' +
+    (thongBao ? '<div class="bao ok" style="margin:0 0 12px">' + esc(thongBao) + '</div>' : '') +
+    '<details class="c" id="m-moi"><summary><span class="t"><b>+ Thêm nhân viên</b></span></summary><div class="than">' +
+    formNV('t_', { moi: true, loaiNV: 'VanPhong', vaiTro: 'NhanVien' }, r.laAdmin) + '</div></details>' +
+    NHOM_NV.map(function(nh){ return nhomDs(nh[1], function(x){ return conLam(x) && x.vaiTro !== 'QuanLy' && x.loaiNV === nh[0]; }); }).join('') +
+    nhomDs('Admin', function(x){ return conLam(x) && x.vaiTro === 'QuanLy'; }) +
+    nhomDs('Đã nghỉ việc', function(x){ return !conLam(x); }) +
+    '<a class="nho" href="?man=ql">Về trang quản lý</a>';
+  var mo = {};
+  M.querySelectorAll('details[open][id]').forEach(function(d){ mo[d.id] = 1; });
+  ve(html);
+  if (!thongBao) Object.keys(mo).forEach(function(i){ if (el(i)) el(i).open = true; });
+  M.querySelectorAll('button[data-nv]').forEach(function(b){
+    b.onclick = function(){
+      var p = b.dataset.nv, x = nguoi[p], v = {};
+      ['hoTen', 'chucDanh', 'loaiNV', 'vaiTro', 'luongCoBan', 'bhxhThang', 'ngayVaoLam', 'ngayNghiViec'].forEach(function(k){ v[k] = el(p + k).value; });
+      v.maNV = x.moi ? el(p + 'maNV').value : x.maNV;
+      v.trangThai = x.moi ? 'Đang làm' : el(p + 'trangThai').value;
+      bam(b, p + 'T', function(){
+        return goi({ viec: 'ql_nv_luu', phien: phien, moi: !!x.moi, nv: v, pin: el(p + 'pin').value })
+          .then(function(k){ return manNV('Đã lưu ' + k.maNV + '.'); });
+      }).catch(function(e){ if (e.hetPhien) loiQuanLy(e, function(){ manNV(); }); });
+    };
+  });
+}
+
 /* ---------- màn hình QR ---------- */
 function manQr(){
   var phien = docLS('dpqQR');
@@ -742,6 +816,7 @@ function manQr(){
 
 if (TS.get('man') === 'ql') manQuanLy();
 else if (TS.get('man') === 'luong') manLuong();
+else if (TS.get('man') === 'nv') manNV();
 else if (TS.get('man') === 'qr') manQr();
 else if (TS.get('man') === 'toi') manToi();
 else manNhanVien();
