@@ -101,7 +101,8 @@ button.quet svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-widt
 #may-quet .khung{flex:1;position:relative;overflow:hidden}
 #may-quet video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #may-quet .o-ngam{position:absolute;left:50%;top:50%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
-#may-quet p{margin:0;padding:12px}#may-quet button{margin:0 12px 16px;width:auto}
+#may-quet p{margin:0;padding:12px}#may-quet button,#may-quet label.nut-chup{margin:0 12px 12px;width:auto}
+#may-quet label.nut-chup{display:block;min-height:48px;padding:12px;border-radius:10px;background:#fff;color:var(--do);font-size:16px;font-weight:700;cursor:pointer}
 [hidden]{display:none}
 </style>
 </head>
@@ -307,50 +308,118 @@ function maTrongQR(chu){
     return u.origin === location.origin && gon(u.pathname) === gon(location.pathname) && /^[a-f0-9]{8}$/.test(t) ? t : '';
   } catch (e) { return ''; }
 }
-function docKhung(video, vai){
-  var w = video.videoWidth, h = video.videoHeight;
-  if (!w || !h) return '';
-  var s = Math.min(1, 800 / Math.max(w, h));
+/* vẽ một vùng của ảnh vào canvas rồi đọc bằng jsQR */
+function docVung(nguon, vai, x, y, w, h, toiDa){
+  var s = Math.min(1, toiDa / Math.max(w, h));
   vai.width = Math.round(w * s); vai.height = Math.round(h * s);
-  var ve2 = vai.getContext('2d', { willReadFrequently: true });
-  ve2.drawImage(video, 0, 0, vai.width, vai.height);
-  var anh = ve2.getImageData(0, 0, vai.width, vai.height);
+  var g = vai.getContext('2d', { willReadFrequently: true });
+  g.drawImage(nguon, x, y, w, h, 0, 0, vai.width, vai.height);
+  var anh = g.getImageData(0, 0, vai.width, vai.height);
   var kq = window.jsQR(anh.data, anh.width, anh.height, { inversionAttempts: 'dontInvert' });
   return kq ? kq.data : '';
+}
+/* bộ đọc mã có sẵn của máy (Chrome Android) đọc ảnh chụp màn hình tốt hơn hẳn jsQR */
+function boDocMay(){
+  if (!window.BarcodeDetector) return Promise.resolve(null);
+  return BarcodeDetector.getSupportedFormats().then(function(ds){
+    return ds.indexOf('qr_code') >= 0 ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  }).catch(function(){ return null; });
+}
+function docMotLan(nguon, w, h, may, vai, lan){
+  var thuMay = may ? may.detect(nguon).then(function(ds){ return ds.length ? ds[0].rawValue : ''; }).catch(function(){ return ''; }) : Promise.resolve('');
+  return thuMay.then(function(chu){
+    if (chu || !window.jsQR) return chu;
+    /* luân phiên: cả khung, giữa khung ở độ nét thật, cả khung thu nhỏ */
+    var c = Math.round(Math.min(w, h) * 0.75);
+    if (lan % 3 === 1) return docVung(nguon, vai, (w - c) / 2, (h - c) / 2, c, c, 900);
+    return docVung(nguon, vai, 0, 0, w, h, lan % 3 === 2 ? 640 : 1200);
+  });
 }
 function moMayQuet(khoa){
   var o = document.createElement('div');
   o.id = 'may-quet';
-  o.innerHTML = '<p id="mqT" role="status">Đang mở camera…</p><div class="khung"><video playsinline muted autoplay></video><div class="o-ngam"></div></div><button id="mqD">Đóng</button>';
+  o.innerHTML = '<p id="mqT" role="status">Đang mở camera…</p><div class="khung"><video playsinline muted autoplay></video><div class="o-ngam"></div></div>' +
+    '<p id="mqP" style="font-size:13px;padding:6px 12px"></p>' +
+    '<label class="nut-chup">Không đọc được? Chụp ảnh mã<input id="mqA" type="file" accept="image/*" capture="environment" hidden></label><button id="mqD">Đóng</button>';
   document.body.appendChild(o);
-  var video = o.querySelector('video'), vai = document.createElement('canvas'), luong = null, hen = null, dong = false;
-  function tat(){
-    dong = true; clearTimeout(hen);
+  var video = o.querySelector('video'), vai = document.createElement('canvas'), luong = null, hen = null, dong = false, may = null;
+  function tatCamera(){
+    clearTimeout(hen);
     if (luong) luong.getTracks().forEach(function(t){ t.stop(); });
+    luong = null;
+  }
+  function tat(){
+    dong = true; tatCamera();
     document.removeEventListener('visibilitychange', an);
     o.remove();
   }
-  function an(){ if (document.hidden) tat(); }
+  /* mở camera chụp ảnh cũng làm trang ẩn đi: chỉ tắt luồng hình, không đóng màn quét */
+  function an(){ if (document.hidden) tatCamera(); else if (!dong && !luong) moLuong(); }
   function bao(chu){ if (!dong) el('mqT').textContent = chu; }
+  function xong(chu){
+    var t = chu && maTrongQR(chu);
+    if (t) { tat(); cham(khoa, t).catch(hongRoi); return true; }
+    if (chu) bao('Đây không phải mã chấm công.');
+    return false;
+  }
   document.addEventListener('visibilitychange', an);
   el('mqD').onclick = tat;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return bao('Ứng dụng này không mở được camera. Mở trang bằng Chrome (Android) hoặc Safari (iPhone).');
-  Promise.all([napJsQR(), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function(s){
-    if (dong) return s.getTracks().forEach(function(t){ t.stop(); });
-    luong = s; video.srcObject = s; return video.play();
-  })]).then(function(){
-    bao('Đưa mã QR trên màn hình văn phòng vào ô vuông');
-    (function lap(){
-      if (dong) return;
-      var chu = docKhung(video, vai), t = chu && maTrongQR(chu);
-      if (t) { tat(); return cham(khoa, t).catch(hongRoi); }
-      if (chu) bao('Đây không phải mã chấm công.');
-      hen = setTimeout(lap, 200);
-    })();
-  }).catch(function(e){
-    bao(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Bạn chưa cho phép dùng camera. Bật quyền camera cho trang này rồi thử lại.'
-      : e && e.name === 'NotFoundError' ? 'Máy này không có camera.' : (e && e.message) || 'Không mở được camera.');
-  });
+  el('mqA').onchange = function(){
+    var tep = el('mqA').files[0];
+    if (!tep) return;
+    bao('Đang đọc ảnh…');
+    var anh = new Image(), url = URL.createObjectURL(tep);
+    anh.onload = function(){
+      var w = anh.naturalWidth, h = anh.naturalHeight, lan = 0;
+      Promise.all([napJsQR(), boDocMay()]).then(function(kq){
+        may = kq[1];
+        (function thu(){
+          if (dong) return;
+          docMotLan(anh, w, h, may, vai, lan).then(function(chu){
+            if (chu || ++lan >= 3) {
+              URL.revokeObjectURL(url);
+              if (!xong(chu) && !chu) bao('Ảnh chưa đọc được mã. Chụp gần và thẳng hơn.');
+              el('mqA') && (el('mqA').value = '');
+              return;
+            }
+            thu();
+          });
+        })();
+      }).catch(function(e){ bao(e.message); });
+    };
+    anh.onerror = function(){ bao('Không mở được ảnh.'); };
+    anh.src = url;
+  };
+  function moLuong(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return bao('Không mở được camera trong ứng dụng này. Bấm nút Chụp ảnh mã bên dưới.');
+    Promise.all([napJsQR(), boDocMay(), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function(s){
+      if (dong) return s.getTracks().forEach(function(t){ t.stop(); });
+      luong = s; video.srcObject = s;
+      var vt = s.getVideoTracks()[0];
+      try { if (vt.getCapabilities && (vt.getCapabilities().focusMode || []).indexOf('continuous') >= 0) vt.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function(){}); } catch (e) {}
+      return video.play();
+    })]).then(function(kq){
+      may = kq[1];
+      bao('Đưa mã QR trên màn hình văn phòng vào ô vuông');
+      var lan = 0, batDau = Date.now(), cua = luong;
+      (function lap(){
+        if (dong || cua !== luong || !luong) return;
+        var w = video.videoWidth, h = video.videoHeight;
+        if (!w) { hen = setTimeout(lap, 200); return; }
+        docMotLan(video, w, h, may, vai, lan++).then(function(chu){
+          if (dong || cua !== luong) return;
+          if (xong(chu)) return;
+          /* dòng nhỏ để gửi ảnh chụp màn hình khi cần tìm lỗi */
+          if (Date.now() - batDau > 6000) el('mqP').textContent = 'Chưa đọc được. Camera ' + w + '×' + h + ' · bộ đọc ' + (may ? 'máy + jsQR' : 'jsQR') + ' · đã thử ' + lan + ' lần.';
+          hen = setTimeout(lap, 150);
+        });
+      })();
+    }).catch(function(e){
+      bao(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Chưa được phép dùng camera. Bật quyền camera, hoặc bấm Chụp ảnh mã.'
+        : e && e.name === 'NotFoundError' ? 'Máy này không có camera.' : 'Không mở được camera' + (e && e.name ? ' (' + e.name + ')' : '') + '. Bấm Chụp ảnh mã.');
+    });
+  }
+  moLuong();
 }
 function toaDo(){
   return new Promise(function(ok){
@@ -402,7 +471,7 @@ function tongThe(t, quenToiDa){
   return '<div class="o3">' + oSo(phay(t.congTinhLuong), 'Công tính lương', 'o-tot') + oSo(t.soLuotTre, 'Lượt trễ, về sớm', t.soLuotTre ? 'o-canh' : '') + oSo(t.vang, 'Ngày vắng', t.vang ? 'o-loi' : '') + '</div>' +
     '<div class="c" style="padding-top:4px;padding-bottom:4px">' +
     dongSo('Tiền phạt tạm tính', '<span' + (t.tongPhat ? ' class="xau"' : '') + '>' + tien(t.tongPhat) + '</span>') +
-    dongSo('Giờ làm vượt', phutChu(t.phutVuot)) +
+    dongSo('Giờ làm vượt (xét thưởng năm)', phutChu(t.phutVuot)) +
     dongSo('Ngày quên quét', t.ngayQuen + '/' + quenToiDa + cham) + '</div>' +
     (t.chuaChinhThuc ? '<div class="bao canh" style="margin:0 0 12px">Tháng chạy thử: số liệu chưa dùng để tính lương.</div>' : '');
 }
@@ -585,8 +654,7 @@ function xemThang(phien){
 
 /* ---------- bảng lương ---------- */
 var THANG_L = '';
-var O_NHAP = [['thuongDoanhSo', 'ThuongDoanhSo', 'Thưởng doanh số'], ['ngoaiGio', 'DoanhSoNgoaiGio', 'Doanh số ngoài giờ (tiền)'], ['slNgoaiGio', 'SoLuongNgoaiGio', 'Số lượng ngoài giờ'],
-  ['thuongGioVuot', 'ThuongGioVuot', 'Thưởng giờ vượt'], ['troCap', 'TroCap', 'Trợ cấp'], ['thuongKhac', 'LuongThuongKhac', 'Lương, thưởng khác'], ['bhxh', 'BHXH', 'BHXH, BHYT, BHTN']];
+var O_NHAP = [['thuongDoanhSo', 'ThuongDoanhSo', 'Thưởng doanh số'], ['ngoaiGio', 'DoanhSoNgoaiGio', 'Doanh số ngoài giờ (tiền)'], ['troCap', 'TroCap', 'Trợ cấp'], ['thuongKhac', 'LuongThuongKhac', 'Lương, thưởng khác'], ['bhxh', 'BHXH', 'BHXH, BHYT, BHTN']];
 function manLuong(thang){
   var phien = docLS('dpqQL');
   if (!phien) return formQuanLy('ql', function(){ manLuong(thang); });
@@ -619,12 +687,12 @@ function theNguoi(r, x, i){
     ['Tổng khấu trừ', tien(x.TongKhauTru)],
     ['Thực lĩnh', tien(x.ThucLinh)]
   ].map(function(d){ return '<tr><td>' + d[0] + '</td><td class="so">' + d[1] + '</td></tr>'; }).join('') + '</table>' +
-    (online ? '<small>Online: không chấm công, đủ tháng nhận đúng lương cơ bản.</small>' : '<small>Giờ vượt trong tháng: ' + phutChu(x.TongPhutVuot) + '</small>');
+    (online ? '<small>Online: không chấm công, đủ tháng nhận đúng lương cơ bản.</small>' : '<small>Giờ vượt trong tháng: ' + phutChu(x.TongPhutVuot) + ' (chỉ để xét thưởng năm)</small>');
   var nhap = '', chotSo = '';
   if (!chot) {
     nhap = O_NHAP.map(function(o){
-        var v = x[o[1]], hien = o[0] === 'slNgoaiGio' ? phay(v) : (Number(v) ? so(v) : '');
-        return '<label for="n' + i + '-' + o[0] + '">' + o[2] + '</label><input id="n' + i + '-' + o[0] + '" inputmode="' + (o[0] === 'slNgoaiGio' ? 'decimal' : 'numeric') + '" value="' + esc(hien) + '">';
+        var v = x[o[1]];
+        return '<label for="n' + i + '-' + o[0] + '">' + o[2] + '</label><input id="n' + i + '-' + o[0] + '" inputmode="numeric" value="' + (Number(v) ? so(v) : '') + '">';
       }).join('') + '<button data-luu="' + i + '">Lưu số đã nhập</button>' +
       (nv ? '<details id="cb-' + esc(x.MaNV) + '" style="margin-top:12px;border-top:1px solid var(--vien)"><summary style="padding:12px 0"><span class="t"><b>Lương cơ bản, BHXH mỗi tháng</b><small>Dùng cho các tháng chưa chốt</small></span></summary>' +
         '<label for="cb' + i + '">Lương cơ bản (đồng)</label><input id="cb' + i + '" inputmode="numeric" value="' + (Number(nv.luongCoBan) ? so(nv.luongCoBan) : esc(nv.luongCoBan)) + '">' +
@@ -783,8 +851,9 @@ function veLuong(phien, r){
       bam(nut, 'nvT' + i, function(){
         return goiL({ viec: 'ql_chot', maNV: r.nguoi[i].MaNV, xacNhan: xacNhan }, 150000).then(function(p){
           if (p.daChot) return lai();
-          el('chotKq' + i).innerHTML = '<div class="bao canh">Xem lại trước khi chốt:<br>• ' + p.canXacNhan.map(esc).join('<br>• ') + '</div><button id="vanChot' + i + '">Vẫn chốt</button>';
+          el('chotKq' + i).innerHTML = '<div class="bao canh">Xem lại trước khi chốt:<br>• ' + p.canXacNhan.map(esc).join('<br>• ') + '</div><div class="hai"><button id="vanChot' + i + '">Vẫn chốt</button><button class="phu" id="boChot' + i + '">Bỏ chốt</button></div>';
           el('vanChot' + i).onclick = function(){ chot(el('vanChot' + i), true); };
+          el('boChot' + i).onclick = function(){ el('chotKq' + i).innerHTML = ''; };
         });
       }).catch(function(){});
     };
