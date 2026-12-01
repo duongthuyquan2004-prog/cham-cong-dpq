@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử thông báo DPQ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="theme-color" content="#2A438A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thử TB">
+<style>
+:root{--do:#AD3B11;--xanh:#2A438A;--chu:#141414;--mo:#6B625C;--nen:#F8F3EF;--tot:#1F6B3F;--loi:#8E1B1B}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:var(--nen);color:var(--chu);padding:16px;font-size:15px;line-height:1.5}
+.khung{max-width:480px;margin:0 auto}
+h1{font-size:20px;margin-bottom:4px}
+.the{background:#fff;border-radius:12px;padding:14px;margin-top:12px;border:1px solid #EAE2DC}
+.dong{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #F1EBE6}
+.dong:last-child{border-bottom:0}
+.dat{color:var(--tot);font-weight:700}.khong{color:var(--loi);font-weight:700}
+label{display:block;font-size:13px;font-weight:600;color:var(--mo);margin-top:4px}
+input,button{font:inherit;font-size:16px;width:100%;min-height:48px;padding:11px 12px;border-radius:10px;border:1px solid #D8CFC8;margin-top:6px}
+button{background:var(--xanh);color:#fff;border:0;font-weight:700;cursor:pointer}
+button.phu{background:#fff;color:var(--xanh);border:1px solid var(--xanh)}
+button:disabled{opacity:.5}
+small{display:block;color:var(--mo);font-size:13px;margin-top:6px}
+#nhatky{font-size:12px;color:var(--mo);white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="khung">
+<h1>Thử thông báo chấm công</h1>
+<small>Trang thử, không liên quan dữ liệu chấm công thật.</small>
+
+<div class="the" id="kiem"></div>
+
+<div class="the">
+  <label for="ten">Tên máy (vd: iPhone Thắng)</label>
+  <input id="ten" maxlength="40">
+  <button id="bat">1. Bật thông báo</button>
+  <small id="tbBat"></small>
+</div>
+
+<div class="the">
+  <button id="guiNgay" class="phu" disabled>2. Gửi thử ngay (app đang mở)</button>
+  <button id="guiSau" disabled>3. Gửi sau 20 giây (đóng app + khoá máy ngay)</button>
+  <small id="tbGui"></small>
+</div>
+
+<div class="the"><b>Nhật ký</b><div id="nhatky"></div></div>
+</div>
+
+<script src="cau-hinh.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script>
+function el(id){ return document.getElementById(id); }
+function ghi(s){ var t = new Date().toTimeString().slice(0, 8); el('nhatky').textContent = t + '  ' + s + '\n' + el('nhatky').textContent; }
+function luu(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function doc(k){ try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+var laIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+var daCai = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+var coHoTro = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+var token = doc('tb_token');
+
+function veKiem(){
+  var q = coHoTro ? Notification.permission : 'không có';
+  var hang = [
+    ['Mở bằng app đã cài', daCai],
+    ['Máy hỗ trợ thông báo', coHoTro],
+    ['Đã cho phép thông báo', q === 'granted'],
+    ['Đã đăng ký với máy chủ', !!token]
+  ];
+  el('kiem').innerHTML = hang.map(function(h){
+    return '<div class="dong"><span>' + h[0] + '</span><span class="' + (h[1] ? 'dat">Đạt' : 'khong">Chưa') + '</span></div>';
+  }).join('') + (laIOS && !daCai ? '<small>iPhone: bấm nút Chia sẻ → "Thêm vào MH chính", rồi mở từ biểu tượng "Thử TB".</small>' : '');
+  el('guiNgay').disabled = el('guiSau').disabled = !token;
+}
+
+function goi(d){
+  return fetch(self.MAY_CHU, { method: 'POST', body: JSON.stringify(d), credentials: 'omit', redirect: 'follow' })
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if (!j.ok) throw new Error(j.loi || 'Máy chủ từ chối'); return j; });
+}
+
+var messaging = null;
+try { firebase.initializeApp(self.FB_CFG); messaging = firebase.messaging(); }
+catch (e) { ghi('Firebase lỗi: ' + e.message); }
+
+/* app đang mở thì Firebase không tự hiện, tự hiện bằng service worker */
+if (messaging) messaging.onMessage(function(p){
+  var n = p.notification || {};
+  ghi('Nhận khi app đang mở: ' + (n.title || '') + ' / ' + (n.body || ''));
+  navigator.serviceWorker.ready.then(function(reg){ reg.showNotification(n.title || 'Thông báo', { body: n.body || '', icon: '../icon-192.png' }); });
+});
+
+el('ten').value = doc('tb_ten');
+
+el('bat').onclick = function(){
+  var ten = el('ten').value.trim();
+  if (!ten) { el('tbBat').textContent = 'Gõ tên máy trước.'; return; }
+  if (!coHoTro) { el('tbBat').textContent = laIOS ? 'Phải mở từ biểu tượng trên màn hình chính (iOS 16.4 trở lên).' : 'Trình duyệt này không hỗ trợ thông báo.'; return; }
+  luu('tb_ten', ten);
+  var nut = this; nut.disabled = true; el('tbBat').textContent = 'Đang bật…';
+  /* iPhone: phải xin quyền ngay trong lúc bấm, trước mọi việc chờ khác */
+  Notification.requestPermission().then(function(q){
+    ghi('Quyền thông báo: ' + q);
+    if (q !== 'granted') throw new Error('Chưa cho phép thông báo. Vào Cài đặt của máy để bật lại cho app này.');
+    return navigator.serviceWorker.register('sw.js');
+  }).then(function(){ return navigator.serviceWorker.ready; })
+  .then(function(reg){ return messaging.getToken({ vapidKey: self.VAPID, serviceWorkerRegistration: reg }); })
+  .then(function(t){
+    if (!t) throw new Error('Không lấy được mã nhận thông báo.');
+    token = t; luu('tb_token', t); ghi('Mã: …' + t.slice(-12));
+    return goi({ viec: 'luu', token: t, ten: ten, may: (laIOS ? 'iOS' : 'Android/khác') + (daCai ? ' app' : ' trình duyệt') });
+  }).then(function(){
+    el('tbBat').textContent = 'Đã bật. Bấm nút 2 hoặc 3 để thử.'; ghi('Đã lưu ở máy chủ');
+  }).catch(function(e){ el('tbBat').textContent = e.message; ghi('Lỗi: ' + e.message); })
+  .finally(function(){ nut.disabled = false; veKiem(); });
+};
+
+function guiThu(cho, nut){
+  nut.disabled = true; el('tbGui').textContent = cho ? 'Đã hẹn. Đóng app, khoá máy ngay.' : 'Đang gửi…';
+  goi({ viec: 'gui_thu', token: token, cho: cho })
+    .then(function(){ el('tbGui').textContent = 'Máy chủ đã gửi lúc ' + new Date().toTimeString().slice(0, 8) + '.'; ghi('Máy chủ đã gửi' + (cho ? ' (hẹn 20 giây)' : '')); })
+    .catch(function(e){ el('tbGui').textContent = e.message; ghi('Lỗi gửi: ' + e.message); })
+    .finally(function(){ nut.disabled = false; });
+}
+el('guiNgay').onclick = function(){ guiThu(false, this); };
+el('guiSau').onclick = function(){ guiThu(true, this); };
+
+ghi('Mở trang. ' + (daCai ? 'Đang chạy như app.' : 'Đang mở bằng trình duyệt.'));
+veKiem();
+</script>
+</body>
+</html>
