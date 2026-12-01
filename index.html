@@ -266,6 +266,85 @@ function ganCai(){
   n.hidden = !loiMoiCai;
   n.onclick = function(){ if (loiMoiCai) { loiMoiCai.prompt(); loiMoiCai = null; n.hidden = true; } };
 }
+
+/* ---------- nhắc chấm công: thông báo đẩy qua Firebase (cấu hình công khai, không phải bí mật) ---------- */
+var FB_CFG = { apiKey: 'AIzaSyBFSlRdyzFztv9pKAJyum5TuwsVKU8Xcrw', authDomain: 'cham-cong-dpq.firebaseapp.com', projectId: 'cham-cong-dpq',
+  storageBucket: 'cham-cong-dpq.firebasestorage.app', messagingSenderId: '542889742399', appId: '1:542889742399:web:8bb95c161eba3652a2288a' };
+var VAPID = 'BOFnfaxWwzItj9pOPgqOVLBpJabXhWJuO1G6OyuPlnxr4yb784gYWnHQaZmgQ_1sY0Zwc6cdfy7umeRQc_73jaM';
+var FB_URL = 'https://www.gstatic.com/firebasejs/10.12.2/';
+var LA_IOS = /iPhone|iPad/.test(UA);
+var CO_DAY = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function napScript(src){
+  return new Promise(function(ok, hong){
+    var s = document.createElement('script'); s.src = src; s.onload = ok;
+    s.onerror = function(){ hong(new Error('Không tải được thư viện thông báo. Kiểm tra mạng rồi thử lại.')); };
+    document.head.appendChild(s);
+  });
+}
+/* chỉ tải thư viện Firebase khi cần, để màn hình chính không chậm */
+function napFirebase(){
+  if (window.firebase && firebase.messaging) return Promise.resolve();
+  return napScript(FB_URL + 'firebase-app-compat.js').then(function(){ return napScript(FB_URL + 'firebase-messaging-compat.js'); });
+}
+/* mã nhận thông báo của máy này (đã được cho phép thông báo). sw.js chỉ hiện thông báo, không lưu trang. */
+function layMaNhan(){
+  return navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; })
+    .then(function(reg){
+      return napFirebase().then(function(){
+        if (!firebase.apps.length) firebase.initializeApp(FB_CFG);
+        return firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+      });
+    })
+    .then(function(t){ if (!t) throw new Error('Không lấy được mã nhận thông báo. Thử lại.'); return t; });
+}
+var HD_TAP_TRUNG = '<small>iPhone đang bật chế độ <b>Tập trung</b> (Giảm gián đoạn, Không làm phiền…) có thể giấu lời nhắc. Vào <b>Cài đặt → Tập trung</b> → chọn chế độ → <b>Ứng dụng</b> → thêm <b>Chấm công</b> vào danh sách cho phép.</small>';
+function theNhac(r){
+  if (r.coNhac === undefined) return '';
+  var gio = esc((r.nhacGio || []).join(', ') || 'chưa đặt giờ'), than;
+  if (!r.coNhac) than = '<p style="margin-top:0">Quản lý đang tắt nhắc chấm công.</p>';
+  else if (!CO_DAY || (LA_IOS && !LA_APP)) than = '<p style="margin-top:0">' + (LA_IOS
+    ? 'Cài app lên màn hình chính (mục bên dưới), mở app từ biểu tượng rồi bật nhắc ở đây. iPhone cần iOS 16.4 trở lên.'
+    : 'Trình duyệt này không nhận được thông báo. Mở app bằng Chrome.') + '</p>';
+  else if (Notification.permission === 'denied') than = '<p class="xau" style="margin-top:0">Điện thoại đang chặn thông báo của app. Vào <b>Cài đặt → Thông báo → Chấm công</b> (Android: <b>Cài đặt → Ứng dụng → Chấm công → Thông báo</b>), bật <b>Cho phép</b>, rồi mở lại app.</p>';
+  else if (r.nhac && Notification.permission === 'granted') than = '<p style="margin-top:0">Đã bật. App nhắc lúc <b>' + gio + '</b> nếu bạn còn thiếu lượt quét.</p>' +
+    (LA_IOS ? HD_TAP_TRUNG : '') + '<div class="hai"><button class="phu" id="nhacThu">Gửi thử</button><button class="phu" id="nhacTat">Tắt nhắc</button></div>';
+  else than = '<p style="margin-top:0">Nhận thông báo lúc <b>' + gio + '</b> khi bạn chưa quét QR vào ca hoặc chưa quét ra về.</p><button id="nhacBat">Bật nhắc chấm công</button>';
+  return '<div class="c" id="theNhac"><h2>Nhắc chấm công</h2>' + than + '<p id="nhacT" role="status"></p></div>';
+}
+function ganNhac(khoa, r){
+  var tb = function(chu, xau){ var p = el('nhacT'); if (p) { p.textContent = chu; p.className = xau ? 'xau' : ''; } };
+  var lai = function(nhac){ r.nhac = nhac; var c = el('theNhac'); if (c) { c.outerHTML = theNhac(r); ganNhac(khoa, r); } };
+  if (el('nhacBat')) el('nhacBat').onclick = function(){
+    var nut = this; nut.disabled = true; nut.textContent = 'Đang bật…'; tb('');
+    /* iPhone: phải xin quyền ngay trong lúc bấm, trước mọi việc chờ khác */
+    Notification.requestPermission().then(function(q){
+      if (q !== 'granted') throw new Error(q === 'denied' ? 'Bạn đã chặn thông báo. Vào Cài đặt của máy để cho phép, rồi mở lại app.' : 'Chưa cho phép thông báo. Bấm lại và chọn Cho phép.');
+      return layMaNhan();
+    }).then(function(t){
+      return goi({ viec: 'nv_nhac', khoaMay: khoa, bat: true, token: t }).then(function(x){
+        ghiLS('dpqNhacMa', t); r.nhacGio = x.nhacGio; lai(true); tb('Đã bật. Bấm "Gửi thử" để kiểm tra.');
+      });
+    }).catch(function(e){
+      nut.disabled = false; nut.textContent = 'Bật nhắc chấm công'; tb(e.message, true);
+      if (Notification.permission === 'denied') { lai(false); tb(e.message, true); }
+    });
+  };
+  if (el('nhacThu')) el('nhacThu').onclick = function(){
+    bam(this, 'nhacT', function(){ return goi({ viec: 'nv_nhac_thu', khoaMay: khoa }).then(function(){ tb('Đã gửi. Thông báo sẽ hiện sau vài giây.'); }); }).catch(function(){});
+  };
+  if (el('nhacTat')) haiLan(el('nhacTat'), function(){
+    bam(el('nhacTat'), 'nhacT', function(){ return goi({ viec: 'nv_nhac', khoaMay: khoa, bat: false }).then(function(){ ghiLS('dpqNhacMa', null); lai(false); }); }).catch(function(){});
+  });
+  /* đã bật: lặng lẽ kiểm tra mã nhận có đổi không (Firebase thỉnh thoảng cấp mã mới) */
+  if (r.nhac && CO_DAY && Notification.permission === 'granted' && !ganNhac.daKiem) {
+    ganNhac.daKiem = true;
+    setTimeout(function(){
+      layMaNhan().then(function(t){
+        if (t !== docLS('dpqNhacMa')) return goi({ viec: 'nv_nhac', khoaMay: khoa, bat: true, token: t }).then(function(){ ghiLS('dpqNhacMa', t); });
+      }).catch(function(){});
+    }, 2000);
+  }
+}
 /* xuat = {hoTen} khi máy đã duyệt và người dùng đã đăng xuất */
 function formDangKy(khoa, xuat){
   ve(dauApp(xuat ? 'Đăng nhập lại' : 'Đăng nhập') + '<div class="c"><p style="margin-top:0">' +
@@ -288,9 +367,10 @@ function manTrangThai(khoa, r){
   if (r.tb === 'cho') { ve(dauApp(r.hoTen) + the('Chờ quản lý duyệt', 'canh', '<p>Điện thoại đã gửi đăng ký. Duyệt xong thì bấm Kiểm tra lại.</p><button onclick="location.reload()">Kiểm tra lại</button>') + theCai() + CHAN); return ganCai(); }
   ve(dauApp(r.hoTen) + '<button class="quet" id="quet" style="margin:0 0 12px">' + HINH_QUET + 'Quét mã QR chấm công</button>' +
     '<a class="nut phu" href="?man=toi" style="margin:0 0 12px;background:#fff">Công của tôi, gửi đơn, phiếu lương</a>' +
-    (r.moQr ? '<a class="nut phu" href="?man=qr" style="margin:0 0 12px;background:#fff">Mở màn hình QR cho mọi người quét</a>' : '') + theCai() +
+    (r.moQr ? '<a class="nut phu" href="?man=qr" style="margin:0 0 12px;background:#fff">Mở màn hình QR cho mọi người quét</a>' : '') + theNhac(r) + theCai() +
     '<button class="phu" id="nvRa" style="margin:0;background:#fff">Đăng xuất</button><p id="nvRaT" class="xau" role="status"></p>' + CHAN);
   ganCai();
+  ganNhac(khoa, r);
   el('quet').onclick = function(){ moMayQuet(khoa); };
   haiLan(el('nvRa'), function(){
     bam(el('nvRa'), 'nvRaT', function(){
@@ -615,11 +695,13 @@ function manQuanLy(){
       '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p></div>' +
       (r.laAdmin ? '<div class="c"><h2>Điện thoại chờ duyệt</h2>' + cho + '<p id="tb" class="xau" role="status"></p></div>' : '') +
       '<div class="c"><h2>Hôm nay ' + esc(ngayVN(r.ngay)) + '</h2>' + hom + '</div>' +
+      '<div class="c"><h2>Nhắc chấm công</h2><button class="phu" id="xemNhac" style="margin-top:0">Xem ai đã bật nhắc</button><div id="nhacQL" role="status"></div></div>' +
       '<div class="c"><h2>Tổng hợp tháng</h2><input id="thang" type="month" value="' + esc(r.ngay.slice(0, 7)) + '" aria-label="Chọn tháng"><button class="phu" id="xem">Xem tổng hợp</button><div id="th" role="status"></div></div>' +
       '<div class="c"><button id="lai" style="margin-top:0">Tải lại</button><button class="phu" id="ra">Đăng xuất</button></div>' +
       '<a class="nho" href="?man=qr">Mở màn hình QR</a><a class="nho" href="' + location.pathname + '">Trang nhân viên</a>');
     el('lai').onclick = manQuanLy;
     el('xem').onclick = function(){ xemThang(phien); };
+    el('xemNhac').onclick = function(){ xemNhac(phien); };
     el('ra').onclick = function(){ thoat(phien, 'dpqQL'); };
     var xuLy = function(chon, tb, duLieu){
       M.querySelectorAll(chon).forEach(function(b){
@@ -639,6 +721,34 @@ function manQuanLy(){
       return { viec: 'ql_duyet', phien: phien, dong: x.dong, maNV: x.maNV, ngay: x.ngay, dongY: b.dataset.y === '1' };
     });
   }).catch(function(e){ loiQuanLy(e, function(){ manQuanLy(); }); });
+}
+/* quản lý: ai đã bật nhắc, lần gửi gần nhất, gửi thử cho từng người */
+function xemNhac(phien){
+  var o = el('nhacQL');
+  o.innerHTML = '<small>Đang tải…</small>';
+  goi({ viec: 'ql_nhac', phien: phien }).then(function(r){
+    var dau = '<p>' + (r.bat ? 'Đang bật. Giờ nhắc: <b>' + esc(r.gio.join(', ') || 'chưa đặt') + '</b>.' : '<span class="xau">Đang tắt</span> (tab CauHinh, khoá NHAC_BAT).') +
+      ' Sửa giờ ở tab CauHinh (các khoá NHAC_…).</p>' + (r.coKhoa ? '' : '<p class="xau">Máy chủ chưa có khoá Firebase (FCM_SA) nên chưa gửi được.</p>');
+    var bang = r.ds.length ? '<table><tr><th>Nhân viên</th><th>Nhắc</th><th>Gửi gần nhất</th><th></th></tr>' + r.ds.map(function(x, i){
+      return '<tr><td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') + '</td><td>' + (x.soMay ? nhan('Đã bật', 'n-tot') : nhan('Chưa bật')) + '</td>' +
+        '<td><small style="display:inline">' + esc(x.lanCuoi ? gioVN(x.lanCuoi) : '—') + '</small>' + (x.ketQua && x.ketQua !== 'OK' ? ' <span class="xau">lỗi</span>' : '') + '</td>' +
+        '<td>' + (x.soMay ? '<button class="nho-nut phu" data-nt="' + i + '">Gửi thử</button>' : '') + '</td></tr>';
+    }).join('') + '</table>' : '<small>Chưa có nhân viên chấm công.</small>';
+    o.innerHTML = dau + bang + '<p id="nhacQLT" role="status"></p>';
+    o.querySelectorAll('button[data-nt]').forEach(function(b){
+      b.onclick = function(){
+        var x = r.ds[+b.dataset.nt];
+        bam(b, 'nhacQLT', function(){
+          return goi({ viec: 'ql_nhac_thu', phien: phien, maNV: x.maNV }).then(function(k){
+            el('nhacQLT').className = ''; el('nhacQLT').textContent = 'Đã gửi thử cho ' + x.hoTen + ': ' + k.nhan + '/' + k.soMay + ' máy nhận.';
+          });
+        }).catch(function(){});
+      };
+    });
+  }).catch(function(e){
+    if (e.hetPhien) return loiQuanLy(e, function(){ manQuanLy(); });
+    o.innerHTML = '<p class="xau">' + esc(e.message) + '</p>';
+  });
 }
 function xemThang(phien){
   bam(el('xem'), null, function(){
