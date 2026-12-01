@@ -89,12 +89,10 @@ var messaging = null;
 try { firebase.initializeApp(self.FB_CFG); messaging = firebase.messaging(); }
 catch (e) { ghi('Firebase lỗi: ' + e.message); }
 
-/* app đang mở thì Firebase không tự hiện, tự hiện bằng service worker */
-if (messaging) messaging.onMessage(function(p){
-  var n = p.notification || {};
-  ghi('Nhận khi app đang mở: ' + (n.title || '') + ' / ' + (n.body || ''));
-  navigator.serviceWorker.ready.then(function(reg){ reg.showNotification(n.title || 'Thông báo', { body: n.body || '', icon: '../icon-192.png' }); });
-});
+/* sw.js bản 2 tự hiện mọi thông báo (cả khi app đang mở); mỗi lần mở trang thì lấy sw.js mới nhất */
+if (coHoTro) navigator.serviceWorker.getRegistration().then(function(r){
+  if (r) { r.update(); ghi('Đã kiểm tra cập nhật sw.js'); }
+}).catch(function(){});
 
 el('ten').value = doc('tb_ten');
 
