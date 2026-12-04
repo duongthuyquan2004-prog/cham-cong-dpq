@@ -374,7 +374,7 @@ function manTrangThai(khoa, r){
   el('quet').onclick = function(){ moMayQuet(khoa); };
   haiLan(el('nvRa'), function(){
     bam(el('nvRa'), 'nvRaT', function(){
-      ghiLS('dpqQR', null); /* đăng xuất thì tắt luôn màn hình QR trên máy này */
+      ghiLS('dpqQR', null); ghiLS('dpqTT', null); /* đăng xuất thì tắt luôn màn hình QR trên máy này */
       return goi({ viec: 'nv_dang_xuat', khoaMay: khoa }).then(function(){ formDangKy(khoa, { hoTen: r.hoTen }); });
     }).catch(function(){});
   });
@@ -546,7 +546,14 @@ function manNhanVien(){
   var t = (TS.get('t') || '').slice(0, 16);
   khoaMay().then(function(khoa){
     if (t) return cham(khoa, t);
-    return goi({ viec: 'trang_thai', khoaMay: khoa }).then(function(r){ manTrangThai(khoa, r); });
+    /* 04/12/2026: hiện ngay màn hình lần trước (máy đã duyệt) để bấm Quét luôn, rồi hỏi máy chủ phía sau */
+    var c = docLS('dpqTT'), daVe = !!(c && c.r && c.r.tb === 'dung');
+    if (daVe) manTrangThai(khoa, c.r);
+    return goi({ viec: 'trang_thai', khoaMay: khoa }).then(function(r){
+      ghiLS('dpqTT', r.tb === 'dung' ? { r: r } : null);
+      /* chỉ vẽ lại khi khác và người dùng còn ở màn hình chính (chưa mở camera) */
+      if (!daVe || (JSON.stringify(r) !== JSON.stringify(c.r) && el('quet'))) manTrangThai(khoa, r);
+    }).catch(function(e){ if (!daVe) throw e; });
   }).catch(hongRoi);
 }
 
