@@ -38,7 +38,7 @@ button:active{opacity:.65}button:disabled{background:#A99F99;color:#fff}
 button.phu,a.nut.phu{background:#fff;color:var(--do);border:1.5px solid var(--do)}
 button.nho-nut{width:auto;min-height:38px;font-size:13px;padding:6px 14px;margin-top:6px}
 .to{font-size:23px;font-weight:800;text-align:center;padding:22px 10px;border-radius:12px;background:#eee;line-height:1.35}
-.ok{background:var(--totn);color:var(--tot)}.canh{background:var(--canhn);color:var(--canh)}.loi{background:var(--loin);color:var(--loi)}
+.ok{background:var(--totn);color:var(--tot)}.bao.xanh{background:var(--xanhn);color:var(--xanh)}.canh{background:var(--canhn);color:var(--canh)}.loi{background:var(--loin);color:var(--loi)}
 .bao{border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13px;font-weight:600}
 .xau{color:var(--loi);font-weight:600}
 a.nho{display:block;text-align:center;color:var(--mo);font-size:13px;margin:16px}
@@ -533,12 +533,13 @@ function cham(khoa, t){
     if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>' + NUT_CHINH) + CHAN);
     if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>') + CHAN);
     if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>' + NUT_CHINH) + CHAN);
-    var vao = r.loai === 'VAO', xau = r.tre > 0 || r.som > 0 || r.thieuVao;
+    var vao = r.loai === 'VAO' || r.loai === 'CHIEU', xau = r.tre > 0 || r.som > 0 || r.thieuVao;
     var dong = vao ? (r.tre ? 'Trễ ' + phutChu(r.tre) : 'Đúng giờ')
       : (r.som ? 'Về sớm ' + phutChu(r.som) : r.vuot ? 'Giờ vượt hôm nay ' + phutChu(r.vuot) : 'Đúng giờ');
-    if (r.thieuVao) dong += '. Hôm nay chưa có lượt VÀO';
+    if (r.thieuVao) dong += '. Hôm nay còn thiếu lượt ' + ((r.thieu || []).join(', ') || 'VÀO');
     if (r.luotThang) dong += '. Lượt trễ/về sớm thứ ' + r.luotThang + ' trong tháng';
-    ve(the((vao ? 'VÀO ' : 'RA ') + esc(r.gio) + '<br>' + esc(dong), xau ? 'canh' : 'ok',
+    var tenLuot = r.loai === 'CHIEU' ? 'VÀO CHIỀU ' : r.loai === 'VAO' ? 'VÀO ' : 'RA ';
+    ve(the(tenLuot + esc(r.gio) + '<br>' + esc(dong), xau ? 'canh' : 'ok',
       '<p style="text-align:center">' + esc(r.hoTen) + '</p>' + (!vao && r.som ? '<small>Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : '') + NUT_TOI + NUT_CHINH) + CHAN);
   });
 }
@@ -558,7 +559,7 @@ function manNhanVien(){
 }
 
 /* ---------- công của tôi và các đơn ---------- */
-var TEN_LOAI = { Lam: ['Đi làm', 'n-tot'], Phep: ['Nghỉ phép', 'n-xanh'], NghiKhongLuong: ['Không lương', 'n-xanh'], Vang: ['Vắng', 'n-loi'], NghiChung: ['Nghỉ chung', 'n-xanh'], ChoDuyet: ['Chờ duyệt', 'n-canh'], ChuaTinh: ['Chưa tính', ''] };
+var TEN_LOAI = { Lam: ['Đi làm', 'n-tot'], NuaNgay: ['Nửa ngày', 'n-tot'], Phep: ['Nghỉ phép', 'n-xanh'], NghiKhongLuong: ['Không lương', 'n-xanh'], Vang: ['Vắng', 'n-loi'], NghiChung: ['Nghỉ chung', 'n-xanh'], ChoDuyet: ['Chờ duyệt', 'n-canh'], ChuaTinh: ['Chưa tính', ''] };
 var TEN_TT = { 'Cho duyet': ['Chờ duyệt', 'n-canh'], 'Duyet': ['Đã duyệt', 'n-tot'], 'Tu choi': ['Từ chối', 'n-loi'] };
 var THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 function oSo(giaTri, ten, kieu){ return '<div class="o ' + (kieu || '') + '"><b>' + giaTri + '</b><span>' + ten + '</span></div>'; }
@@ -577,11 +578,14 @@ function danhSachNgay(ngay){
   var ds = ngay.slice().reverse().filter(function(o){ return o.loai !== 'ChuaTinh' || o.vao || o.ra; });
   return ds.length ? ds.map(function(o){
     var ten = TEN_LOAI[o.loai] || [o.loai, ''], kieu = ten[1];
-    if (o.loai === 'Lam' && (o.tre || o.som)) kieu = 'n-canh';
-    var phu = [o.tre ? 'Trễ ' + o.tre + ' phút' : '', o.som ? 'Về sớm ' + o.som + ' phút' : '', o.vuot ? 'Vượt ' + o.vuot + ' phút' : '', o.ghiChu].filter(Boolean).join(' · ');
+    if ((o.loai === 'Lam' || o.loai === 'NuaNgay') && (o.tre || o.treChieu || o.som)) kieu = 'n-canh';
+    var phu = [o.tre ? 'Trễ ' + o.tre + ' phút' : '', o.treChieu ? 'Trễ chiều ' + o.treChieu + ' phút' : '', o.som ? 'Về sớm ' + o.som + ' phút' : '', o.vuot ? 'Vượt ' + o.vuot + ' phút' : '', o.ghiChu].filter(Boolean).join(' · ');
+    /* ngày 3 lượt (hoặc nghỉ sáng): hiện cả giờ vào chiều */
+    var gio = o.nua === 'Sang' ? (o.chieu || '—') + ' → ' + (o.ra || '—')
+      : o.chieu || (o.baLuot && o.nua !== 'Chieu') ? (o.vao || '—') + ' → ' + (o.chieu || '—') + ' → ' + (o.ra || '—') : (o.vao || '—') + ' → ' + (o.ra || '—');
     var d = new Date(o.ngay + 'T00:00:00Z');
     return '<div class="ng"><div class="lich"><b>' + d.getUTCDate() + '</b><span>' + THU[d.getUTCDay()] + '</span></div>' +
-      '<div class="giua"><b>' + (o.vao || '—') + ' → ' + (o.ra || '—') + '</b>' + (phu ? '<small>' + esc(phu) + '</small>' : '') + '</div>' + nhan(ten[0], kieu) + '</div>';
+      '<div class="giua"><b>' + gio + '</b>' + (phu ? '<small>' + esc(phu) + '</small>' : '') + '</div>' + nhan(ten[0], kieu) + '</div>';
   }).join('') : '<small>Chưa có ngày nào.</small>';
 }
 function dsDon(ds, tieuDe){
@@ -600,18 +604,21 @@ function veToi(khoa, r){
   var html = '<div class="dau"><small>Chấm công Đông Phú Quốc</small><h1>' + esc(r.hoTen) + '</h1>' +
     (r.vanPhong ? '<input id="thang" type="month" value="' + r.thang + '" aria-label="Chọn tháng">' : '<small>Nhân viên online: không chấm công.</small>') + '</div>';
   if ((r.chuaXacNhan || []).length) html += '<button id="denPhieu" style="margin:0 0 12px">Bảng lương tháng ' + r.chuaXacNhan.map(ngayVN).join(', ') + ' chờ bạn xác nhận</button>';
+  if (r.baLuotTu && r.homNay >= r.baLuotTu) html += '<div class="bao xanh" style="margin:0 0 12px">Từ ' + ngayVN(r.baLuotTu) + ' mỗi ngày quét 3 lượt: vào sáng, vào chiều (trước ' + esc(r.gioVaoChieu) + '), ra về.</div>';
   if (r.tong) html += tongThe(r.tong, r.quenToiDa) + '<div class="c"><h2>Từng ngày</h2>' + danhSachNgay(r.ngay) + '</div>';
   html += '<h2 style="margin:18px 4px 10px">Gửi đơn</h2>';
   if (r.vanPhong) {
     html += gap('gio', 'Giải trình quên quét', 'Gửi chậm nhất ' + r.hanGiaiTrinh + ' ngày sau ngày quên',
       (r.tong && r.tong.ngayQuen >= r.quenToiDa ? '<div class="bao loi">Bạn đã có ' + r.tong.ngayQuen + ' ngày quên. Quá ' + r.quenToiDa + ' ngày thì MỌI ngày quên trong tháng đều tính vắng.</div>' : '') +
       '<label for="gtN">Ngày quên</label><input id="gtN" type="date" min="' + r.tuNgayGiaiTrinh + '" max="' + r.homNay + '" value="' + r.homNay + '">' +
-      '<label for="gtL">Thiếu lượt nào</label><select id="gtL"><option value="">Chọn…</option><option value="Vao">Quên lượt vào</option><option value="Ra">Quên lượt ra</option><option value="CaNgay">Quên cả ngày</option></select>' +
+      '<label for="gtL">Thiếu lượt nào</label><select id="gtL"><option value="">Chọn…</option><option value="Vao">Quên lượt vào</option>' + (r.baLuotTu ? '<option value="Chieu">Quên lượt vào chiều</option>' : '') + '<option value="Ra">Quên lượt ra</option><option value="CaNgay">Quên cả ngày</option></select>' +
       '<label for="gtD">Lý do</label><input id="gtD" maxlength="200"><button id="gtG">Gửi giải trình</button><p id="gtT" class="xau" role="status"></p>');
-    var phep = Object.keys(r.phepConLai).map(function(m){ return 'tháng ' + m.slice(5) + ' còn ' + r.phepConLai[m]; }).join(', ');
+    var phep = Object.keys(r.phepConLai).map(function(m){ return 'tháng ' + m.slice(5) + ' còn ' + phay(r.phepConLai[m]); }).join(', ');
     html += gap('nghi', 'Xin nghỉ', 'Phép có lương: ' + phep,
       '<label for="nN">Ngày nghỉ</label><input id="nN" type="date" min="' + r.tuNgayNghi + '" value="' + r.tuNgayNghi + '">' +
       '<label for="nL">Loại</label><select id="nL"><option value="">Chọn…</option><option value="Phep">Phép có lương</option><option value="KhongLuong">Nghỉ không lương</option></select>' +
+      '<label for="nB">Nghỉ buổi nào</label><select id="nB"><option value="CaNgay">Cả ngày</option><option value="Sang">Buổi sáng (nửa ngày)</option><option value="Chieu">Buổi chiều (nửa ngày)</option></select>' +
+      '<small>Nửa ngày phép trừ 0,5 ngày. Nghỉ sáng: quét vào chiều trước ' + esc(r.gioVaoChieu || '13:00') + ' và quét ra cuối ngày. Nghỉ chiều: quét vào sáng và quét ra từ ' + esc(r.gioVeTrua || '11:30') + '.</small>' +
       '<label for="nD">Lý do</label><input id="nD" maxlength="200"><button id="nG">Gửi đơn nghỉ</button><p id="nT" class="xau" role="status"></p>');
   }
   html += gap('tien', 'Xin tạm ứng lương', 'Trừ vào lương tháng này',
@@ -632,7 +639,7 @@ function veToi(khoa, r){
     };
   };
   gui('gtG', 'gtT', function(){ return { viec: 'nv_giai_trinh', ngay: el('gtN').value, loai: el('gtL').value, lyDo: el('gtD').value }; });
-  gui('nG', 'nT', function(){ return { viec: 'nv_xin_nghi', ngay: el('nN').value, loai: el('nL').value, lyDo: el('nD').value }; });
+  gui('nG', 'nT', function(){ return { viec: 'nv_xin_nghi', ngay: el('nN').value, loai: el('nL').value, buoi: el('nB').value, lyDo: el('nD').value }; });
   gui('uG', 'uT', function(){ return { viec: 'nv_ung_luong', soTien: el('uS').value, lyDo: el('uD').value }; });
   if (el('denPhieu')) el('denPhieu').onclick = function(){
     el('g-phieu').open = true; el('g-phieu').scrollIntoView(); el('plP').focus();
@@ -693,13 +700,20 @@ function manQuanLy(){
         (x.dangCoMay ? ' · <span class="xau">đang có máy khác, duyệt sẽ khoá máy cũ</span>' : '') + '</small>' +
         '<div class="hai"><button data-i="' + i + '" data-y="1">Duyệt</button><button class="phu" data-i="' + i + '" data-y="0">Từ chối</button></div></div>';
     }).join('') : '<small>Không có điện thoại nào đang chờ.</small>';
-    var hom = r.homNay.length ? '<table><tr><th>Nhân viên</th><th>Vào</th><th>Ra</th></tr>' + r.homNay.map(function(x){
-      return '<tr><td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') + '</td><td' + (x.tre ? ' class="xau"' : '') + '>' + (x.vao || '—') + '</td><td' + (x.som ? ' class="xau"' : '') + '>' + (x.ra || '—') + '</td></tr>';
+    var oGio = function(gio, can, xau){ return '<td' + (xau ? ' class="xau"' : '') + '>' + (can ? (gio || '—') : '<small style="display:inline">nghỉ</small>') + '</td>'; };
+    /* cột Chiều: ngày 3 lượt, hoặc có người nghỉ sáng (lượt đến là vào chiều) */
+    var cotChieu = r.baLuot || r.homNay.some(function(x){ return x.canChieu; });
+    var hom = r.homNay.length ? '<table><tr><th>Nhân viên</th><th>Vào</th>' + (cotChieu ? '<th>Chiều</th>' : '') + '<th>Ra</th></tr>' + r.homNay.map(function(x){
+      var canVao = x.canVao !== false, canChieu = !!x.canChieu;
+      /* ô Chiều: cần quét thì hiện giờ; nghỉ chiều ghi "nghỉ"; ngày 2 lượt không cần thì để trống */
+      var oChieu = !cotChieu ? '' : canChieu ? oGio(x.chieu, true, x.treChieu) : x.nua === 'Chieu' ? oGio('', false) : '<td></td>';
+      return '<tr><td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') + (x.nua ? ' <small style="display:inline">(nghỉ ' + (x.nua === 'Sang' ? 'sáng' : 'chiều') + ')</small>' : '') + '</td>' +
+        oGio(x.vao, canVao, x.tre) + oChieu + oGio(x.ra, true, x.som) + '</tr>';
     }).join('') + '</table><small>Chữ đỏ: đi trễ hoặc về sớm.</small>' : '<small>Chưa có nhân viên chấm công trong Sheet.</small>';
     ve((r.nhacChot ? '<div class="bao canh" style="margin:0 0 12px">Lương tháng ' + ngayVN(r.nhacChot) + ' chưa chốt.</div>' : '') +
       '<a class="nut" href="?man=luong" style="margin:0 0 12px">Bảng lương, lỗi vi phạm, sửa công</a>' +
       '<a class="nut phu" href="?man=nv" style="margin:0 0 12px;background:#fff">Nhân viên: thêm, sửa, đặt PIN</a>' +
-      '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p></div>' +
+      '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p><a class="nut phu" href="?man=don" style="background:#fff">Lịch sử đơn: ai duyệt, lúc nào</a></div>' +
       (r.laAdmin ? '<div class="c"><h2>Điện thoại chờ duyệt</h2>' + cho + '<p id="tb" class="xau" role="status"></p></div>' : '') +
       '<div class="c"><h2>Hôm nay ' + esc(ngayVN(r.ngay)) + '</h2>' + hom + '</div>' +
       '<div class="c"><h2>Nhắc chấm công</h2><button class="phu" id="xemNhac" style="margin-top:0">Xem ai đã bật nhắc</button><div id="nhacQL" role="status"></div></div>' +
@@ -757,6 +771,39 @@ function xemNhac(phien){
     o.innerHTML = '<p class="xau">' + esc(e.message) + '</p>';
   });
 }
+/* ---------- lịch sử đơn: ai duyệt, lúc nào (06/12/2026) ---------- */
+var TEN_BANG_DON = { GiaiTrinh: 'Giải trình', DonNghi: 'Nghỉ', UngLuong: 'Tạm ứng' };
+function manLichSuDon(thang){
+  var phien = docLS('dpqQL');
+  if (!phien) return formQuanLy('ql', function(){ manLichSuDon(thang); });
+  ve(the('Đang tải…', ''));
+  goi({ viec: 'ql_lich_su_don', phien: phien, thang: thang || '' }).then(function(r){
+    var nguoi = {};
+    r.ds.forEach(function(x){ nguoi[x.maNV] = x.hoTen || x.maNV; });
+    var chonNguoi = '<option value="">Tất cả nhân viên</option>' + Object.keys(nguoi).sort(function(a, b){ return nguoi[a] < nguoi[b] ? -1 : 1; })
+      .map(function(m){ return '<option value="' + esc(m) + '">' + esc(nguoi[m]) + '</option>'; }).join('');
+    ve('<div class="dau"><small>Quản lý</small><h1>Lịch sử đơn</h1><input id="lsT" type="month" value="' + esc(r.thang) + '" aria-label="Chọn tháng"></div>' +
+      '<div class="c"><div class="hai"><select id="lsL" aria-label="Loại đơn"><option value="">Mọi loại</option><option value="DonNghi">Nghỉ</option><option value="GiaiTrinh">Giải trình</option><option value="UngLuong">Tạm ứng</option></select>' +
+      '<select id="lsS" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="Cho duyet">Chờ duyệt</option><option value="Duyet">Đã duyệt</option><option value="Tu choi">Từ chối</option></select></div>' +
+      '<select id="lsN" aria-label="Nhân viên">' + chonNguoi + '</select><small>Theo tháng của ngày nghỉ, ngày quên quét, hoặc tháng trừ lương (tạm ứng).</small></div>' +
+      '<div class="c" id="lsDs"></div><a class="nut phu" href="?man=ql" style="background:#fff">Về trang quản lý</a>');
+    var loc = function(){
+      var l = el('lsL').value, st = el('lsS').value, n = el('lsN').value;
+      var ds = r.ds.filter(function(x){ return (!l || x.bang === l) && (!st || x.trangThai === st) && (!n || x.maNV === n); });
+      el('lsDs').innerHTML = '<h2>' + ds.length + ' đơn</h2>' + (ds.length ? ds.map(function(x){
+        var tt = TEN_TT[x.trangThai] || [x.trangThai, ''];
+        var duyet = x.trangThai === 'Cho duyet' ? 'Đang chờ duyệt'
+          : (x.trangThai === 'Duyet' ? 'Duyệt' : 'Từ chối') + ' bởi ' + (x.tenDuyet || '—') + (x.duyetLuc ? ' lúc ' + gioVN(x.duyetLuc) : '');
+        return '<div class="ng"><div class="giua"><b>' + esc(x.hoTen || x.maNV) + ' · ' + esc(TEN_BANG_DON[x.bang] || x.bang) + '</b><small>' + esc(x.tieuDe) + '</small>' +
+          '<small>Lý do: ' + esc(x.lyDo || '—') + '</small>' + (x.ghiChu ? '<small>Ghi chú quản lý: ' + esc(x.ghiChu) + '</small>' : '') +
+          '<small>Gửi ' + (x.guiLuc ? esc(gioVN(x.guiLuc)) : '—') + ' · ' + esc(duyet) + '</small></div>' + nhan(tt[0], tt[1]) + '</div>';
+      }).join('') : '<small>Không có đơn nào.</small>');
+    };
+    ['lsL', 'lsS', 'lsN'].forEach(function(i){ el(i).onchange = loc; });
+    el('lsT').onchange = function(){ manLichSuDon(el('lsT').value); };
+    loc();
+  }).catch(function(e){ loiQuanLy(e, function(){ manLichSuDon(thang); }); });
+}
 function xemThang(phien){
   bam(el('xem'), null, function(){
     return goi({ viec: 'ql_thang', phien: phien, thang: el('thang').value }).then(function(r){
@@ -765,7 +812,7 @@ function xemThang(phien){
         var t = x.tong;
         return '<div class="hang"><b>' + esc(x.hoTen) + '</b> (' + esc(x.maNV) + ')<table>' +
           '<tr><td>Công tính lương</td><td class="so">' + phay(t.congTinhLuong) + '</td></tr>' +
-          '<tr><td>Đi làm / phép / cộng thêm</td><td class="so">' + (t.congThucTe + t.congNghiChung) + ' / ' + t.congPhep + ' / ' + t.congCongThem + '</td></tr>' +
+          '<tr><td>Đi làm / phép / cộng thêm</td><td class="so">' + phay(t.congThucTe + t.congNghiChung) + ' / ' + phay(t.congPhep) + ' / ' + phay(t.congCongThem) + '</td></tr>' +
           '<tr><td>Trễ và về sớm</td><td class="so">' + t.soLuotTre + ' lượt</td></tr>' +
           '<tr><td>Vắng · nghỉ đột xuất</td><td class="so">' + t.vang + ' · ' + t.soNghiDotXuat + '</td></tr>' +
           '<tr><td>Tiền phạt</td><td class="so' + (t.tongPhat ? ' xau' : '') + '">' + tien(t.tongPhat) + '</td></tr>' +
@@ -876,6 +923,7 @@ function veLuong(phien, r){
     (r.daChot ? '<small>Mọi người đã chốt: muốn sửa phải mở khoá.</small>' :
       '<label for="scN">Ngày cần sửa</label><input id="scN" type="date" max="' + r.homNay + '">' +
       '<div class="hai"><div><label for="scV">Giờ vào</label><input id="scV" type="time"></div><div><label for="scR">Giờ ra</label><input id="scR" type="time"></div></div>' +
+      '<label for="scC">Giờ vào chiều (ngày nghỉ sáng hoặc ngày 3 lượt; không bắt buộc)</label><input id="scC" type="time">' +
       '<label for="scL">Lý do</label><input id="scL" maxlength="200"><button id="scG">Lưu giờ đã sửa</button><button class="phu" id="scB">Bỏ sửa, dùng lượt quét</button>') +
     '<p id="scT" class="xau" role="status"></p>', 'g-sua');
 
@@ -947,7 +995,7 @@ function veLuong(phien, r){
     };
     var sua = function(nut, bo){
       bam(el(nut), 'scT', function(){
-        return goiL({ viec: 'ql_sua_cong', maNV: el('scA').value, ngay: el('scN').value, vao: el('scV').value, ra: el('scR').value, lyDo: el('scL').value, bo: bo }).then(lai);
+        return goiL({ viec: 'ql_sua_cong', maNV: el('scA').value, ngay: el('scN').value, vao: el('scV').value, chieu: el('scC').value, ra: el('scR').value, lyDo: el('scL').value, bo: bo }).then(lai);
       }).catch(function(){});
     };
     el('scG').onclick = function(){ sua('scG', false); };
@@ -1122,6 +1170,7 @@ else if (TS.get('man') === 'luong') manLuong();
 else if (TS.get('man') === 'nv') manNV();
 else if (TS.get('man') === 'qr') manQr();
 else if (TS.get('man') === 'toi') manToi();
+else if (TS.get('man') === 'don') manLichSuDon();
 else manNhanVien();
 </script>
 </body>
