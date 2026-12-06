@@ -703,13 +703,24 @@ function manQuanLy(){
     var oGio = function(gio, can, xau){ return '<td' + (xau ? ' class="xau"' : '') + '>' + (can ? (gio || '—') : '<small style="display:inline">nghỉ</small>') + '</td>'; };
     /* cột Chiều: ngày 3 lượt, hoặc có người nghỉ sáng (lượt đến là vào chiều) */
     var cotChieu = r.baLuot || r.homNay.some(function(x){ return x.canChieu; });
-    var hom = r.homNay.length ? '<table><tr><th>Nhân viên</th><th>Vào</th>' + (cotChieu ? '<th>Chiều</th>' : '') + '<th>Ra</th></tr>' + r.homNay.map(function(x){
+    /* 06/12/2026: quá giờ vào mà chưa quét thì tô đỏ "Chưa quét" và tóm tắt ở đầu bảng (máy thử không tính vào tóm tắt) */
+    var chua = function(x, k){ return (x.chuaQuet || []).indexOf(k) >= 0; };
+    var oChua = '<td class="xau"><b>Chưa quét</b></td>';
+    var tenChua = function(k){ return r.homNay.filter(function(x){ return !x.thu && chua(x, k); }).map(function(x){ return x.hoTen; }); };
+    var tomTat = [['vao', 'vào'], ['chieu', 'vào chiều']].map(function(p){
+      var ds = tenChua(p[0]);
+      return ds.length ? '<div class="bao loi" style="margin:0 0 8px">' + ds.length + ' người chưa quét ' + p[1] + ': ' + esc(ds.join(', ')) + '</div>' : '';
+    }).join('');
+    var hom = r.homNay.length ? tomTat + '<table><tr><th>Nhân viên</th><th>Vào</th>' + (cotChieu ? '<th>Chiều</th>' : '') + '<th>Ra</th></tr>' + r.homNay.map(function(x){
       var canVao = x.canVao !== false, canChieu = !!x.canChieu;
+      var ten = '<td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') +
+        (x.nghiCa ? ' <small style="display:inline">(nghỉ cả ngày)</small>' : x.nua ? ' <small style="display:inline">(nghỉ ' + (x.nua === 'Sang' ? 'sáng' : 'chiều') + ')</small>' : '') + '</td>';
+      if (x.nghiCa) return '<tr>' + ten + oGio('', false) + (cotChieu ? oGio('', false) : '') + oGio('', false) + '</tr>';
+      var oVao = !canVao ? oGio('', false) : chua(x, 'vao') ? oChua : oGio(x.vao, true, x.tre);
       /* ô Chiều: cần quét thì hiện giờ; nghỉ chiều ghi "nghỉ"; ngày 2 lượt không cần thì để trống */
-      var oChieu = !cotChieu ? '' : canChieu ? oGio(x.chieu, true, x.treChieu) : x.nua === 'Chieu' ? oGio('', false) : '<td></td>';
-      return '<tr><td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') + (x.nua ? ' <small style="display:inline">(nghỉ ' + (x.nua === 'Sang' ? 'sáng' : 'chiều') + ')</small>' : '') + '</td>' +
-        oGio(x.vao, canVao, x.tre) + oChieu + oGio(x.ra, true, x.som) + '</tr>';
-    }).join('') + '</table><small>Chữ đỏ: đi trễ hoặc về sớm.</small>' : '<small>Chưa có nhân viên chấm công trong Sheet.</small>';
+      var oChieu = !cotChieu ? '' : canChieu ? (chua(x, 'chieu') ? oChua : oGio(x.chieu, true, x.treChieu)) : x.nua === 'Chieu' ? oGio('', false) : '<td></td>';
+      return '<tr>' + ten + oVao + oChieu + oGio(x.ra, true, x.som) + '</tr>';
+    }).join('') + '</table><small>Chữ đỏ: đi trễ, về sớm, hoặc quá giờ vào mà chưa quét. Vắng hay quên quét được chốt sau 23:00.</small>' : '<small>Chưa có nhân viên chấm công trong Sheet.</small>';
     ve((r.nhacChot ? '<div class="bao canh" style="margin:0 0 12px">Lương tháng ' + ngayVN(r.nhacChot) + ' chưa chốt.</div>' : '') +
       '<a class="nut" href="?man=luong" style="margin:0 0 12px">Bảng lương, lỗi vi phạm, sửa công</a>' +
       '<a class="nut phu" href="?man=nv" style="margin:0 0 12px;background:#fff">Nhân viên: thêm, sửa, đặt PIN</a>' +
