@@ -138,6 +138,7 @@ var HINH = {
   gio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   nghi: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
   tien: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  chuong: '<svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>',
   phieu: '<svg viewBox="0 0 24 24"><path d="M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21z"/><path d="M10 8h4M10 12h4"/></svg>'
 };
 function gap(hinh, ten, moTa, than, id){
@@ -733,7 +734,7 @@ function manQuanLy(){
       /* ô Chiều: cần quét thì hiện giờ; nghỉ chiều ghi "nghỉ"; ngày 2 lượt không cần thì để trống */
       var oChieu = !cotChieu ? '' : canChieu ? (chua(x, 'chieu') ? oChua : oGio(x.chieu, true, x.treChieu)) : x.nua === 'Chieu' ? oGio('', false) : '<td></td>';
       return '<tr>' + ten + oVao + oChieu + oGio(x.ra, true, x.som) + '</tr>';
-    }).join('') + '</table><small>Chữ đỏ: đi trễ, về sớm, hoặc quá giờ vào mà chưa quét. Vắng hay quên quét được chốt sau 23:00.</small>' : '<small>Chưa có nhân viên chấm công trong Sheet.</small>';
+    }).join('') + '</table><small>Chữ đỏ: đi trễ, về sớm, hoặc quá giờ vào mà chưa quét. Vắng hay quên quét được chốt sau 23:00.</small>' : '<small>Chưa có nhân viên chấm công.</small>';
     ve((r.nhacChot ? '<div class="bao canh" style="margin:0 0 12px">Lương tháng ' + ngayVN(r.nhacChot) + ' chưa chốt.</div>' : '') +
       '<a class="nut" href="?man=luong" style="margin:0 0 12px">Bảng lương, lỗi vi phạm, sửa công</a>' +
       '<a class="nut phu" href="?man=nv" style="margin:0 0 12px;background:#fff">Nhân viên: thêm, sửa, đặt PIN</a>' +
@@ -742,6 +743,7 @@ function manQuanLy(){
       '<div class="c"><h2>Hôm nay ' + esc(ngayVN(r.ngay)) + '</h2>' + hom + '</div>' +
       '<div class="c"><h2>Nhắc chấm công</h2><button class="phu" id="xemNhac" style="margin-top:0">Xem ai đã bật nhắc</button><div id="nhacQL" role="status"></div></div>' +
       '<a class="nut phu" href="?man=th" style="margin:0 0 12px;background:#fff">Tổng hợp tháng: công, trễ, vắng, phạt</a>' +
+      '<a class="nut phu" href="?man=cd" style="margin:0 0 12px;background:#fff">Cài đặt: ngày nghỉ, giờ làm, nhắc, mức phạt</a>' +
       '<div class="c"><button id="lai" style="margin-top:0">Tải lại</button><button class="phu" id="ra">Đăng xuất</button></div>' +
       '<a class="nho" href="?man=qr">Mở màn hình QR</a><a class="nho" href="' + location.pathname + '">Trang nhân viên</a>');
     el('lai').onclick = manQuanLy;
@@ -775,8 +777,8 @@ function xemNhac(phien){
   var o = el('nhacQL');
   o.innerHTML = '<small>Đang tải…</small>';
   goi({ viec: 'ql_nhac', phien: phien }).then(function(r){
-    var dau = '<p>' + (r.bat ? 'Đang bật. Giờ nhắc: <b>' + esc(r.gio.join(', ') || 'chưa đặt') + '</b>.' : '<span class="xau">Đang tắt</span> (tab CauHinh, khoá NHAC_BAT).') +
-      ' Sửa giờ ở tab CauHinh (các khoá NHAC_…).</p>' + (r.coKhoa ? '' : '<p class="xau">Máy chủ chưa có khoá Firebase (FCM_SA) nên chưa gửi được.</p>');
+    var dau = '<p>' + (r.bat ? 'Đang bật. Giờ nhắc: <b>' + esc(r.gio.join(', ') || 'chưa đặt') + '</b>.' : '<span class="xau">Đang tắt</span>.') +
+      ' <a href="?man=cd">Đổi giờ, bật tắt ở Cài đặt</a></p>' + (r.coKhoa ? '' : '<p class="xau">Máy chủ chưa có khoá Firebase (FCM_SA) nên chưa gửi được.</p>');
     var bang = r.ds.length ? '<table><tr><th>Nhân viên</th><th>Nhắc</th><th>Gửi gần nhất</th><th></th></tr>' + r.ds.map(function(x, i){
       return '<tr><td>' + esc(x.hoTen) + (x.thu ? ' <small style="display:inline">(máy thử)</small>' : '') + '</td><td>' + (x.soMay ? nhan('Đã bật', 'n-tot') : nhan('Chưa bật')) + '</td>' +
         '<td><small style="display:inline">' + esc(x.lanCuoi ? gioVN(x.lanCuoi) : '—') + '</small>' + (x.ketQua && x.ketQua !== 'OK' ? ' <span class="xau">lỗi</span>' : '') + '</td>' +
@@ -903,6 +905,114 @@ function manThang(thang){
         '</table></div>';
     }).join('') || '<small>Không có nhân viên chấm công trong tháng này.</small>') + '<small>Số tạm tính.</small>';
   }).catch(function(e){ loiQuanLy(e, function(){ manThang(thang); }); });
+}
+
+/* ---------- cài đặt (07/12/2026): thay cho việc sửa tab CauHinh và NgayNghiChung trong Sheet ---------- */
+/* [khoá, tên, kiểu: gio | giotrong | tien | so | chu | bat] ; tinhLai = đổi thì tính lại cả ngày đã qua */
+var NHOM_CD = [
+  { id: 'gio', hinh: 'gio', ten: 'Giờ làm việc', tinhLai: true, muc: [['GIO_VAO_CHUAN', 'Giờ vào (quét sau giờ này là trễ)', 'gio'], ['GIO_RA_CHUAN', 'Giờ ra (quét trước giờ này là về sớm)', 'gio'],
+    ['GIO_VAO_CHIEU', 'Ngày nghỉ buổi sáng: đến trước', 'gio'], ['GIO_VE_TRUA', 'Ngày nghỉ buổi chiều: được về từ', 'gio']] },
+  { id: 'nhac', hinh: 'chuong', ten: 'Nhắc chấm công', ghi: 'Bỏ trống giờ nào thì không nhắc giờ đó. Đổi xong áp dụng ngay hôm nay.', muc: [['NHAC_BAT', 'Gửi nhắc', 'bat'], ['NHAC_SANG_1', 'Sáng: người chưa quét vào', 'giotrong'], ['NHAC_SANG_2', 'Sáng, nhắc lần 2', 'giotrong'],
+    ['NHAC_TRUA', 'Trưa: người nghỉ sáng chưa đến', 'giotrong'], ['NHAC_CHIEU_1', 'Chiều: người chưa quét ra', 'giotrong'], ['NHAC_CHIEU_2', 'Chiều, nhắc lần 2', 'giotrong']] },
+  { id: 'phat', hinh: 'tien', ten: 'Mức phạt', tinhLai: true, muc: [['PHAT_TRE', 'Mỗi lượt đi trễ (đồng)', 'tien'], ['PHAT_VE_SOM', 'Mỗi lượt về sớm (đồng)', 'tien'], ['SO_TRE_QUY_DOI', 'Bao nhiêu lượt trễ, về sớm thành 1 lần nghỉ đột xuất', 'so'],
+    ['PHAT_NGHI_DOT_XUAT', 'Mỗi lần nghỉ đột xuất hoặc vắng (đồng)', 'tien'], ['PHAT_CHAM_HO', 'Chấm công hộ, mỗi người (đồng)', 'tien']] },
+  { id: 'phep', hinh: 'nghi', ten: 'Phép và đơn', tinhLai: true, muc: [['PHEP_THANG', 'Phép có lương mỗi tháng (ngày)', 'so'], ['XIN_NGHI_TRUOC_NGAY', 'Xin nghỉ trước ít nhất (ngày)', 'so'],
+    ['GIAI_TRINH_TOI_DA', 'Số ngày quên quét được giải trình mỗi tháng', 'so'], ['HAN_GIAI_TRINH_NGAY', 'Hạn gửi giải trình (ngày sau ngày quên)', 'so']] },
+  { id: 'phieu', hinh: 'phieu', ten: 'Phiếu lương', tinhLai: true, muc: [['CONG_CHUAN', 'Công chuẩn để chia lương (ngày)', 'so'], ['NGUOI_LAP', 'Người lập phiếu', 'chu'], ['NGUOI_DUYET', 'Người duyệt phiếu', 'chu']] }
+];
+function giaCD(kieu, v){ return v === '' ? 'trống' : kieu === 'tien' ? tien(v) : kieu === 'bat' ? (v === 'CO' ? 'Bật' : 'Tắt') : v; }
+function manCaiDat(bao, mo){
+  var phien = docLS('dpqQL');
+  if (!phien) return formQuanLy('ql', function(){ manCaiDat(); });
+  if (!el('cdN')) ve(the('Đang tải…', ''));
+  return goi({ viec: 'ql_cai_dat', phien: phien }).then(function(r){ veCaiDat(phien, r, bao, mo); })
+    .catch(function(e){ loiQuanLy(e, function(){ manCaiDat(); }); });
+}
+function veCaiDat(phien, r, bao, mo){
+  var kieuMuc = {}, tenMuc = {};
+  NHOM_CD.forEach(function(n){ n.muc.forEach(function(m){ tenMuc[m[0]] = m[1]; kieuMuc[m[0]] = m[2]; }); });
+  var oNhap = function(m){
+    var k = m[0], v = r.gia[k], id = 'cd_' + k;
+    return '<label for="' + id + '">' + m[1] + '</label>' + (m[2] === 'bat'
+      ? '<select id="' + id + '"><option value="CO"' + (v === 'CO' ? ' selected' : '') + '>Bật</option><option value="KHONG"' + (v === 'CO' ? '' : ' selected') + '>Tắt</option></select>'
+      : '<input id="' + id + '" value="' + esc(m[2] === 'tien' ? so(v) : v) + '"' + (m[2] === 'gio' || m[2] === 'giotrong' ? ' type="time"' : m[2] === 'chu' ? ' maxlength="60"' : ' inputmode="numeric" maxlength="13"') + '>');
+  };
+  var g = r.gia, tom = {
+    gio: 'Vào ' + g.GIO_VAO_CHUAN + ', ra ' + g.GIO_RA_CHUAN,
+    nhac: g.NHAC_BAT === 'CO' ? 'Đang bật: ' + (['NHAC_SANG_1', 'NHAC_SANG_2', 'NHAC_TRUA', 'NHAC_CHIEU_1', 'NHAC_CHIEU_2'].map(function(k){ return g[k]; }).filter(Boolean).join(', ') || 'chưa đặt giờ') : 'Đang tắt',
+    phat: 'Trễ ' + tien(g.PHAT_TRE) + ', vắng ' + tien(g.PHAT_NGHI_DOT_XUAT),
+    phep: g.PHEP_THANG + ' ngày phép mỗi tháng',
+    phieu: 'Công chuẩn ' + g.CONG_CHUAN + ' ngày'
+  };
+  var dsNghi = r.nghi.map(function(x, i){
+    return '<div class="ng"><div class="giua"><b>' + ngayVN(x.ngay) + ' · ' + esc(x.ghiChu) + '</b><small>' + (x.tinhCong ? 'Nghỉ vẫn tính công' : 'Nghỉ không tính công') + (x.ngay < r.homNay ? ' · đã qua' : '') + '</small>' +
+      '<button class="phu nho-nut" data-nsua="' + i + '">Sửa</button> <button class="phu nho-nut" data-nxoa="' + i + '">Xoá</button></div></div>';
+  }).join('') || '<small>Chưa có ngày nghỉ chung nào.</small>';
+  var html = '<div class="dau"><small>Quản lý</small><h1>Cài đặt</h1></div>' +
+    (bao ? '<div class="bao ok" style="margin:0 0 12px" role="status">' + esc(bao) + '</div>' : '') +
+    gap('nghi', 'Ngày nghỉ chung', 'Lễ, Tết, ngày cả công ty nghỉ',
+      '<div id="cdN"><b id="ncT">Thêm ngày nghỉ</b><div class="hai"><div><label for="ncA">Từ ngày</label><input id="ncA" type="date"></div><div><label for="ncB">Đến ngày</label><input id="ncB" type="date"></div></div>' +
+      '<small>Nghỉ một ngày thì bỏ trống "Đến ngày".</small>' +
+      '<label for="ncG">Tên ngày nghỉ</label><input id="ncG" maxlength="60" placeholder="Ví dụ: Tết Dương lịch">' +
+      '<label for="ncC">Tính công</label><select id="ncC"><option value="1">Nghỉ vẫn tính công</option><option value="0">Nghỉ không tính công</option></select>' +
+      '<button id="ncL">Lưu ngày nghỉ</button><button class="phu" id="ncH" hidden>Thôi, không sửa</button><p id="ncE" class="xau" role="status"></p></div>' + dsNghi, 'cd-nghi') +
+    NHOM_CD.map(function(n){
+      return gap(n.hinh, n.ten, esc(tom[n.id]),
+        (n.tinhLai ? '<div class="bao canh">Đổi ở đây sẽ tính lại mọi tháng chưa chốt lương, kể cả những ngày đã qua. Phiếu đã chốt giữ nguyên.</div>' : '') + (n.ghi ? '<small>' + n.ghi + '</small>' : '') +
+        n.muc.map(oNhap).join('') + '<button data-cd="' + n.id + '">Lưu</button><p id="cdE_' + n.id + '" class="xau" role="status"></p>', 'cd-' + n.id);
+    }).join('') +
+    (r.doi.length ? gap('phieu', 'Thay đổi gần đây', 'Ai đổi, lúc nào', r.doi.map(function(x){
+      var k = kieuMuc[x.muc], g = function(v){ return k ? giaCD(k, v) : v || 'trống'; };
+      return '<div class="ng"><div class="giua"><b>' + esc(tenMuc[x.muc] || x.viec + ' ' + x.muc) + '</b><small>' + esc(k ? g(x.truoc) + ' → ' + g(x.sau) : [x.truoc, x.sau].filter(Boolean).join(' → ')) + '</small><small>' + esc(x.ai) + ' lúc ' + esc(gioVN(x.luc)) + '</small></div></div>';
+    }).join(''), 'cd-doi') : '');
+  ve(html);
+  if (mo && el(mo)) el(mo).open = true;
+  if (bao) window.scrollTo(0, 0);
+  var hetPhien = function(e){ if (e.hetPhien) loiQuanLy(e, function(){ manCaiDat(); }); };
+
+  /* các nhóm cài đặt: chỉ gửi mục đã đổi; nhóm tính lại ngày đã qua thì bấm hai lần */
+  NHOM_CD.forEach(function(n){
+    var nut = M.querySelector('button[data-cd="' + n.id + '"]');
+    var luu = function(){
+      var doi = {};
+      n.muc.forEach(function(m){
+        var v = el('cd_' + m[0]).value.trim();
+        if (m[2] === 'tien' || m[2] === 'so') v = v.replace(/[.,\s]/g, '');
+        if (v !== r.gia[m[0]]) doi[m[0]] = { cu: r.gia[m[0]], moi: v };
+      });
+      if (!Object.keys(doi).length) { el('cdE_' + n.id).textContent = 'Chưa thay đổi gì.'; return; }
+      bam(nut, 'cdE_' + n.id, function(){
+        return goi({ viec: 'ql_cai_dat_luu', phien: phien, doi: doi }).then(function(k){ return manCaiDat(k.canh || 'Đã lưu ' + n.ten.toLowerCase() + '.', 'cd-' + n.id); });
+      }).catch(hetPhien);
+    };
+    if (n.tinhLai) haiLan(nut, luu); else nut.onclick = luu;
+  });
+
+  /* ngày nghỉ chung */
+  var dangSua = null;
+  var datForm = function(x){
+    dangSua = x;
+    el('ncT').textContent = x ? 'Sửa ngày ' + ngayVN(x.ngay) : 'Thêm ngày nghỉ';
+    el('ncA').value = x ? x.ngay : ''; el('ncB').value = ''; el('ncG').value = x ? x.ghiChu : ''; el('ncC').value = !x || x.tinhCong ? '1' : '0';
+    el('ncA').disabled = el('ncB').disabled = !!x; el('ncH').hidden = !x; el('ncE').textContent = '';
+    if (x) el('ncT').scrollIntoView({ block: 'center' });
+  };
+  el('ncH').onclick = function(){ datForm(null); };
+  var guiNghi = function(nut, d, chu){
+    d.viec = 'ql_nghi_chung'; d.phien = phien;
+    bam(nut, 'ncE', function(){
+      return goi(d).then(function(k){
+        return manCaiDat(chu + ((k.trung || []).length ? ' Trùng đơn nghỉ đã duyệt: ' + k.trung.join(', ') + '. Đơn đó vẫn tính là nghỉ, huỷ ở Lịch sử đơn nếu không muốn.' : ''), 'cd-nghi');
+      });
+    }).catch(function(e){ el('ncE').scrollIntoView({ block: 'center' }); hetPhien(e); });
+  };
+  el('ncL').onclick = function(){
+    guiNghi(el('ncL'), { lam: 'luu', tu: el('ncA').value, den: el('ncB').value, ghiChu: el('ncG').value, tinhCong: el('ncC').value === '1' }, dangSua ? 'Đã sửa ngày nghỉ chung.' : 'Đã thêm ngày nghỉ chung.');
+  };
+  M.querySelectorAll('button[data-nsua]').forEach(function(b){ b.onclick = function(){ datForm(r.nghi[+b.dataset.nsua]); }; });
+  M.querySelectorAll('button[data-nxoa]').forEach(function(b){
+    haiLan(b, function(){ guiNghi(b, { lam: 'xoa', tu: r.nghi[+b.dataset.nxoa].ngay }, 'Đã xoá ngày nghỉ chung.'); });
+  });
 }
 
 /* ---------- bảng lương ---------- */
@@ -1246,7 +1356,7 @@ function manQr(){
 /* thanh quay lại luôn nổi trên đầu mọi màn phụ: app ghim ra màn hình chính không có nút Back của trình duyệt */
 (function(){
   var chinh = [location.pathname, 'Trang chính'], ql = ['?man=ql', 'Quản lý'];
-  var x = { ql: [chinh, 'Quản lý'], luong: [ql, 'Bảng lương'], nv: [ql, 'Nhân viên'], don: [ql, 'Lịch sử đơn'], th: [ql, 'Tổng hợp tháng'],
+  var x = { ql: [chinh, 'Quản lý'], luong: [ql, 'Bảng lương'], nv: [ql, 'Nhân viên'], don: [ql, 'Lịch sử đơn'], th: [ql, 'Tổng hợp tháng'], cd: [ql, 'Cài đặt'],
     qr: [docLS('dpqQL') ? ql : chinh, 'Màn hình QR'], toi: [chinh, 'Công của tôi'] }[TS.get('man')];
   if (!x) return;
   el('lui').innerHTML = '<div><a href="' + x[0][0] + '">' + x[0][1] + '</a><b>' + x[1] + '</b></div>';
@@ -1254,6 +1364,7 @@ function manQr(){
 })();
 if (TS.get('man') === 'ql') manQuanLy();
 else if (TS.get('man') === 'th') manThang();
+else if (TS.get('man') === 'cd') manCaiDat();
 else if (TS.get('man') === 'luong') manLuong();
 else if (TS.get('man') === 'nv') manNV();
 else if (TS.get('man') === 'qr') manQr();
