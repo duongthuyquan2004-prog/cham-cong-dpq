@@ -19,6 +19,12 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font-family:'Be Vietnam Pro',Arial,sans-serif;background:var(--nen);color:var(--chu);padding:12px;font-size:15px;line-height:1.5}
 main{max-width:480px;margin:0 auto}
+#lui{position:sticky;top:0;z-index:5;margin:-12px -12px 12px;background:var(--nen);border-bottom:1px solid var(--vien)}
+#lui div{max-width:480px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:4px 12px}
+#lui a{display:flex;align-items:center;min-height:44px;padding-right:10px;color:var(--do);font-weight:700;text-decoration:none;white-space:nowrap}
+#lui a::before{content:'\2039';font-size:28px;line-height:1;margin:-4px 6px 0 0}
+#lui b{flex:1;text-align:right;color:var(--mo);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sua{border-top:1px dashed var(--vien);padding:2px 0 14px}
 main.rong{max-width:720px}
 .c{background:#fff;border:1px solid var(--vien);border-radius:14px;padding:16px;margin-bottom:12px}
 h1{font-size:20px;font-weight:700;line-height:1.3}
@@ -107,6 +113,7 @@ button.quet svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-widt
 </style>
 </head>
 <body>
+<nav id="lui" hidden></nav>
 <main id="m"><div class="c"><div class="to">Đang tải…</div><small>Nếu đứng mãi ở đây, đóng trang rồi mở lại.</small></div></main>
 <script src="qrcode.js"></script>
 <script>
@@ -531,7 +538,7 @@ function cham(khoa, t){
     history.replaceState(null, '', location.pathname);
     if (r.kq === 'ThietBiLa') return manTrangThai(khoa, { tb: r.tb, hoTen: '' });
     if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>' + NUT_CHINH) + CHAN);
-    if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>') + CHAN);
+    if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>' + NUT_CHINH) + CHAN);
     if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>' + NUT_CHINH) + CHAN);
     var vao = r.loai === 'VAO' || r.loai === 'CHIEU', xau = r.tre > 0 || r.som > 0 || r.thieuVao;
     var dong = vao ? (r.tre ? 'Trễ ' + phutChu(r.tre) : 'Đúng giờ')
@@ -560,7 +567,7 @@ function manNhanVien(){
 
 /* ---------- công của tôi và các đơn ---------- */
 var TEN_LOAI = { Lam: ['Đi làm', 'n-tot'], NuaNgay: ['Nửa ngày', 'n-tot'], Phep: ['Nghỉ phép', 'n-xanh'], NghiKhongLuong: ['Không lương', 'n-xanh'], Vang: ['Vắng', 'n-loi'], NghiChung: ['Nghỉ chung', 'n-xanh'], ChoDuyet: ['Chờ duyệt', 'n-canh'], ChuaTinh: ['Chưa tính', ''] };
-var TEN_TT = { 'Cho duyet': ['Chờ duyệt', 'n-canh'], 'Duyet': ['Đã duyệt', 'n-tot'], 'Tu choi': ['Từ chối', 'n-loi'] };
+var TEN_TT = { 'Cho duyet': ['Chờ duyệt', 'n-canh'], 'Duyet': ['Đã duyệt', 'n-tot'], 'Tu choi': ['Từ chối', 'n-loi'], 'Da huy': ['Đã huỷ', ''] };
 var THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 function oSo(giaTri, ten, kieu){ return '<div class="o ' + (kieu || '') + '"><b>' + giaTri + '</b><span>' + ten + '</span></div>'; }
 function dongSo(ten, giaTri){ return '<div class="dong"><span>' + ten + '</span><b>' + giaTri + '</b></div>'; }
@@ -588,10 +595,11 @@ function danhSachNgay(ngay){
       '<div class="giua"><b>' + gio + '</b>' + (phu ? '<small>' + esc(phu) + '</small>' : '') + '</div>' + nhan(ten[0], kieu) + '</div>';
   }).join('') : '<small>Chưa có ngày nào.</small>';
 }
-function dsDon(ds, tieuDe){
+function dsDon(ds, tieuDe, bang){
   return ds.map(function(x){
     var tt = TEN_TT[x.trangThai] || [x.trangThai, ''];
-    return '<div class="ng"><div class="giua"><b>' + tieuDe(x) + '</b><small>' + esc(x.lyDo) + (x.ghiChu ? ' · Quản lý: ' + esc(x.ghiChu) : '') + '</small></div>' + nhan(tt[0], tt[1]) + '</div>';
+    return '<div class="ng"><div class="giua"><b>' + tieuDe(x) + '</b><small>' + esc(x.lyDo) + (x.ghiChu ? ' · Quản lý: ' + esc(x.ghiChu) : '') + '</small>' +
+      (x.trangThai === 'Cho duyet' && x.id ? '<button class="phu nho-nut" data-huy="' + esc(x.id) + '" data-bang="' + bang + '">Huỷ đơn</button>' : '') + '</div>' + nhan(tt[0], tt[1]) + '</div>';
   }).join('');
 }
 function manToi(thang){
@@ -627,10 +635,10 @@ function veToi(khoa, r){
   html += gap('phieu', 'Phiếu lương của tôi', 'Chỉ phiếu đã chốt, cần nhập PIN',
     '<label for="plP">PIN</label><input id="plP" type="password" inputmode="numeric" autocomplete="off" maxlength="8">' +
     '<div id="plDs"></div><button id="plG">Xem phiếu lương</button><p id="plT" class="xau" role="status"></p>', 'g-phieu');
-  var don = dsDon(r.giaiTrinh, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }) +
-    dsDon(r.donNghi, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }) +
-    dsDon(r.ungLuong, function(x){ return 'Tạm ứng ' + tien(x.soTien); });
-  if (don) html += '<div class="c"><h2>Đơn đã gửi</h2>' + don + '</div>';
+  var don = dsDon(r.giaiTrinh, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }, 'GiaiTrinh') +
+    dsDon(r.donNghi, function(x){ return ngayVN(x.ngay) + ' · ' + esc(x.loai); }, 'DonNghi') +
+    dsDon(r.ungLuong, function(x){ return 'Tạm ứng ' + tien(x.soTien); }, 'UngLuong');
+  if (don) html += '<div class="c"><h2>Đơn đã gửi</h2>' + don + '<p id="huyT" class="xau" role="status"></p><small>Đơn đang chờ: huỷ rồi gửi lại nếu ghi nhầm. Đơn đã duyệt: báo quản lý để sửa hoặc huỷ.</small></div>';
   ve(html + '<a class="nho" href="' + location.pathname + '">Về trang chính</a>');
   if (el('thang')) el('thang').onchange = function(){ manToi(el('thang').value); };
   var gui = function(nut, tb, duLieu){
@@ -638,6 +646,11 @@ function veToi(khoa, r){
       bam(el(nut), tb, function(){ var d = duLieu(); d.khoaMay = khoa; return goi(d).then(function(){ manToi(r.thang); }); }).catch(function(){});
     };
   };
+  M.querySelectorAll('button[data-huy]').forEach(function(b){
+    haiLan(b, function(){
+      bam(b, 'huyT', function(){ return goi({ viec: 'nv_huy_don', khoaMay: khoa, bang: b.dataset.bang, id: b.dataset.huy }).then(function(){ manToi(r.thang); }); }).catch(function(){});
+    });
+  });
   gui('gtG', 'gtT', function(){ return { viec: 'nv_giai_trinh', ngay: el('gtN').value, loai: el('gtL').value, lyDo: el('gtD').value }; });
   gui('nG', 'nT', function(){ return { viec: 'nv_xin_nghi', ngay: el('nN').value, loai: el('nL').value, buoi: el('nB').value, lyDo: el('nD').value }; });
   gui('uG', 'uT', function(){ return { viec: 'nv_ung_luong', soTien: el('uS').value, lyDo: el('uD').value }; });
@@ -724,16 +737,19 @@ function manQuanLy(){
     ve((r.nhacChot ? '<div class="bao canh" style="margin:0 0 12px">Lương tháng ' + ngayVN(r.nhacChot) + ' chưa chốt.</div>' : '') +
       '<a class="nut" href="?man=luong" style="margin:0 0 12px">Bảng lương, lỗi vi phạm, sửa công</a>' +
       '<a class="nut phu" href="?man=nv" style="margin:0 0 12px;background:#fff">Nhân viên: thêm, sửa, đặt PIN</a>' +
-      '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p><a class="nut phu" href="?man=don" style="background:#fff">Lịch sử đơn: ai duyệt, lúc nào</a></div>' +
+      '<div class="c"><h2>Đơn chờ duyệt</h2>' + don + '<p id="tbd" class="xau" role="status"></p><a class="nut phu" href="?man=don" style="background:#fff">Lịch sử đơn: xem, sửa, huỷ</a></div>' +
       (r.laAdmin ? '<div class="c"><h2>Điện thoại chờ duyệt</h2>' + cho + '<p id="tb" class="xau" role="status"></p></div>' : '') +
       '<div class="c"><h2>Hôm nay ' + esc(ngayVN(r.ngay)) + '</h2>' + hom + '</div>' +
       '<div class="c"><h2>Nhắc chấm công</h2><button class="phu" id="xemNhac" style="margin-top:0">Xem ai đã bật nhắc</button><div id="nhacQL" role="status"></div></div>' +
-      '<div class="c"><h2>Tổng hợp tháng</h2><input id="thang" type="month" value="' + esc(r.ngay.slice(0, 7)) + '" aria-label="Chọn tháng"><button class="phu" id="xem">Xem tổng hợp</button><div id="th" role="status"></div></div>' +
+      '<a class="nut phu" href="?man=th" style="margin:0 0 12px;background:#fff">Tổng hợp tháng: công, trễ, vắng, phạt</a>' +
       '<div class="c"><button id="lai" style="margin-top:0">Tải lại</button><button class="phu" id="ra">Đăng xuất</button></div>' +
       '<a class="nho" href="?man=qr">Mở màn hình QR</a><a class="nho" href="' + location.pathname + '">Trang nhân viên</a>');
     el('lai').onclick = manQuanLy;
-    el('xem').onclick = function(){ xemThang(phien); };
-    el('xemNhac').onclick = function(){ xemNhac(phien); };
+    el('xemNhac').onclick = function(){
+      var mo = !el('nhacQL').innerHTML;
+      el('xemNhac').textContent = mo ? 'Thu gọn' : 'Xem ai đã bật nhắc';
+      if (mo) xemNhac(phien); else el('nhacQL').innerHTML = '';
+    };
     el('ra').onclick = function(){ thoat(phien, 'dpqQL'); };
     var xuLy = function(chon, tb, duLieu){
       M.querySelectorAll(chon).forEach(function(b){
@@ -784,58 +800,109 @@ function xemNhac(phien){
 }
 /* ---------- lịch sử đơn: ai duyệt, lúc nào (06/12/2026) ---------- */
 var TEN_BANG_DON = { GiaiTrinh: 'Giải trình', DonNghi: 'Nghỉ', UngLuong: 'Tạm ứng' };
-function manLichSuDon(thang){
+/* giu = { l, s, n, y, bao }: giữ bộ lọc, chỗ đang xem và lời báo sau khi lưu */
+function formSuaDon(x, i){
+  if (x.daChot) return '<small>Lương tháng này của người này đã chốt. Vào <a href="?man=luong">Bảng lương</a> mở khoá rồi mới sửa, huỷ được.</small>';
+  var conHL = x.trangThai === 'Cho duyet' || x.trangThai === 'Duyet', p = 'sd' + i, h = '';
+  var op = function(ds, v){ return ds.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); };
+  if (conHL && x.bang === 'DonNghi') h += '<label for="' + p + 'N">Ngày nghỉ</label><input id="' + p + 'N" type="date" value="' + esc(x.ngay) + '">' +
+    '<label for="' + p + 'L">Loại</label><select id="' + p + 'L">' + op([['Phep', 'Phép có lương'], ['KhongLuong', 'Nghỉ không lương']], x.loai) + '</select>' +
+    '<label for="' + p + 'B">Nghỉ buổi nào</label><select id="' + p + 'B">' + op([['', 'Cả ngày'], ['Sang', 'Buổi sáng (nửa ngày)'], ['Chieu', 'Buổi chiều (nửa ngày)']], x.buoi) + '</select>';
+  if (conHL && x.bang === 'UngLuong') h += '<label for="' + p + 'S">Số tiền (đồng)</label><input id="' + p + 'S" inputmode="numeric" maxlength="11" value="' + esc(x.soTien) + '">';
+  h += '<label for="' + p + 'D">Lý do sửa hoặc huỷ</label><input id="' + p + 'D" maxlength="200">';
+  var nut = function(lam, chu, phu){ return '<button' + (phu ? ' class="phu"' : '') + ' data-lam="' + lam + '" data-i="' + i + '">' + chu + '</button>'; };
+  if (conHL && x.bang !== 'GiaiTrinh') h += nut('sua', 'Lưu thay đổi');
+  h += '<div class="hai">' + (x.trangThai === 'Duyet' ? '' : nut('duyet', x.trangThai === 'Cho duyet' ? 'Duyệt' : 'Duyệt lại', conHL && x.bang !== 'GiaiTrinh')) +
+    (conHL ? nut('tuchoi', x.trangThai === 'Duyet' ? 'Đổi thành từ chối' : 'Từ chối', true) : '') + (conHL ? nut('huy', 'Huỷ đơn', true) : '') + '</div>';
+  return h + '<p id="' + p + 'T" class="xau" role="status"></p>';
+}
+function manLichSuDon(thang, giu){
   var phien = docLS('dpqQL');
   if (!phien) return formQuanLy('ql', function(){ manLichSuDon(thang); });
-  ve(the('Đang tải…', ''));
+  giu = giu || {};
+  if (!giu.bao) ve(the('Đang tải…', ''));
   goi({ viec: 'ql_lich_su_don', phien: phien, thang: thang || '' }).then(function(r){
     var nguoi = {};
     r.ds.forEach(function(x){ nguoi[x.maNV] = x.hoTen || x.maNV; });
     var chonNguoi = '<option value="">Tất cả nhân viên</option>' + Object.keys(nguoi).sort(function(a, b){ return nguoi[a] < nguoi[b] ? -1 : 1; })
       .map(function(m){ return '<option value="' + esc(m) + '">' + esc(nguoi[m]) + '</option>'; }).join('');
     ve('<div class="dau"><small>Quản lý</small><h1>Lịch sử đơn</h1><input id="lsT" type="month" value="' + esc(r.thang) + '" aria-label="Chọn tháng"></div>' +
+      (giu.bao ? '<div class="bao ok" style="margin:0 0 12px" role="status">' + esc(giu.bao) + '</div>' : '') +
       '<div class="c"><div class="hai"><select id="lsL" aria-label="Loại đơn"><option value="">Mọi loại</option><option value="DonNghi">Nghỉ</option><option value="GiaiTrinh">Giải trình</option><option value="UngLuong">Tạm ứng</option></select>' +
-      '<select id="lsS" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="Cho duyet">Chờ duyệt</option><option value="Duyet">Đã duyệt</option><option value="Tu choi">Từ chối</option></select></div>' +
+      '<select id="lsS" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="Cho duyet">Chờ duyệt</option><option value="Duyet">Đã duyệt</option><option value="Tu choi">Từ chối</option><option value="Da huy">Đã huỷ</option></select></div>' +
       '<select id="lsN" aria-label="Nhân viên">' + chonNguoi + '</select><small>Theo tháng của ngày nghỉ, ngày quên quét, hoặc tháng trừ lương (tạm ứng).</small></div>' +
       '<div class="c" id="lsDs"></div><a class="nut phu" href="?man=ql" style="background:#fff">Về trang quản lý</a>');
     var loc = function(){
       var l = el('lsL').value, st = el('lsS').value, n = el('lsN').value;
       var ds = r.ds.filter(function(x){ return (!l || x.bang === l) && (!st || x.trangThai === st) && (!n || x.maNV === n); });
       el('lsDs').innerHTML = '<h2>' + ds.length + ' đơn</h2>' + (ds.length ? ds.map(function(x){
+        var i = r.ds.indexOf(x);
         var tt = TEN_TT[x.trangThai] || [x.trangThai, ''];
-        var duyet = x.trangThai === 'Cho duyet' ? 'Đang chờ duyệt'
-          : (x.trangThai === 'Duyet' ? 'Duyệt' : 'Từ chối') + ' bởi ' + (x.tenDuyet || '—') + (x.duyetLuc ? ' lúc ' + gioVN(x.duyetLuc) : '');
+        var duyet = x.trangThai === 'Cho duyet' ? 'Đang chờ duyệt' : x.trangThai === 'Da huy' && !x.tenDuyet ? 'Chưa duyệt'
+          : (x.trangThai === 'Tu choi' ? 'Từ chối' : 'Duyệt') + ' bởi ' + (x.tenDuyet || '—') + (x.duyetLuc ? ' lúc ' + gioVN(x.duyetLuc) : '');
         return '<div class="ng"><div class="giua"><b>' + esc(x.hoTen || x.maNV) + ' · ' + esc(TEN_BANG_DON[x.bang] || x.bang) + '</b><small>' + esc(x.tieuDe) + '</small>' +
           '<small>Lý do: ' + esc(x.lyDo || '—') + '</small>' + (x.ghiChu ? '<small>Ghi chú quản lý: ' + esc(x.ghiChu) + '</small>' : '') +
-          '<small>Gửi ' + (x.guiLuc ? esc(gioVN(x.guiLuc)) : '—') + ' · ' + esc(duyet) + '</small></div>' + nhan(tt[0], tt[1]) + '</div>';
+          '<small>Gửi ' + (x.guiLuc ? esc(gioVN(x.guiLuc)) : '—') + ' · ' + esc(duyet) + '</small>' +
+          (x.suaDoi || []).map(function(k){
+            var doi = /^Sửa/.test(k.viec) ? ': ' + k.truoc.replace(/^(\d{4}-\d{2}-\d{2})/, ngayVN) + ' → ' + k.sau.replace(/^(\d{4}-\d{2}-\d{2})/, ngayVN) : '';
+            return '<small>' + esc(k.viec + doi) + ' · ' + esc(k.ai) + ' lúc ' + esc(gioVN(k.luc)) + (k.lyDo ? ' · ' + esc(k.lyDo) : '') + '</small>';
+          }).join('') +
+          '<button class="phu nho-nut" data-mo="' + i + '" aria-expanded="false">Sửa, huỷ</button></div>' + nhan(tt[0], tt[1]) + '</div><div class="sua" id="sua' + i + '" hidden></div>';
       }).join('') : '<small>Không có đơn nào.</small>');
+      el('lsDs').querySelectorAll('button[data-mo]').forEach(function(b){
+        b.onclick = function(){
+          var i = +b.dataset.mo, o = el('sua' + i), mo = o.hidden;
+          o.hidden = !mo; b.textContent = mo ? 'Đóng' : 'Sửa, huỷ'; b.setAttribute('aria-expanded', String(mo));
+          o.innerHTML = mo ? formSuaDon(r.ds[i], i) : '';
+          o.querySelectorAll('button[data-lam]').forEach(function(n){ ganSua(n, r.ds[i], i); });
+        };
+      });
     };
+    var ganSua = function(n, x, i){
+      var lam = n.dataset.lam, p = 'sd' + i, gt = function(k){ return el(p + k) ? el(p + k).value : ''; };
+      var chay = function(){
+        bam(n, p + 'T', function(){
+          var ngay = gt('N');
+          return goi({ viec: 'ql_sua_don', phien: phien, bang: x.bang, id: x.id, tt: x.trangThai, lam: lam, lyDo: gt('D'), ngay: ngay, loai: gt('L'), buoi: gt('B'), soTien: gt('S') }).then(function(){
+            var xong = { sua: 'Đã sửa đơn của ', huy: 'Đã huỷ đơn của ', duyet: 'Đã duyệt đơn của ', tuchoi: 'Đã từ chối đơn của ' }[lam] + (x.hoTen || x.maNV) + '.';
+            if (lam === 'sua' && ngay && ngay.slice(0, 7) !== r.thang) xong += ' Đơn chuyển sang tháng ' + ngayVN(ngay.slice(0, 7)) + '.';
+            manLichSuDon(r.thang, { l: el('lsL').value, s: el('lsS').value, n: el('lsN').value, bao: xong });
+          });
+        }).catch(function(e){ if (e.hetPhien) loiQuanLy(e, function(){ manLichSuDon(r.thang); }); });
+      };
+      if (lam === 'huy' || lam === 'tuchoi') haiLan(n, chay); else n.onclick = chay;
+    };
+    if (giu.l) el('lsL').value = giu.l;
+    if (giu.s) el('lsS').value = giu.s;
+    if (giu.n && nguoi[giu.n]) el('lsN').value = giu.n;
+    if (giu.bao) window.scrollTo(0, 0);
     ['lsL', 'lsS', 'lsN'].forEach(function(i){ el(i).onchange = loc; });
     el('lsT').onchange = function(){ manLichSuDon(el('lsT').value); };
     loc();
   }).catch(function(e){ loiQuanLy(e, function(){ manLichSuDon(thang); }); });
 }
-function xemThang(phien){
-  bam(el('xem'), null, function(){
-    return goi({ viec: 'ql_thang', phien: phien, thang: el('thang').value }).then(function(r){
-      var canh = r.nguoi.some(function(x){ return x.tong.chuaChinhThuc; }) ? '<div class="bao canh">Tháng chạy thử: ngày không quét chưa bị tính vắng.</div>' : '';
-      el('th').innerHTML = canh + (r.nguoi.map(function(x){
-        var t = x.tong;
-        return '<div class="hang"><b>' + esc(x.hoTen) + '</b> (' + esc(x.maNV) + ')<table>' +
-          '<tr><td>Công tính lương</td><td class="so">' + phay(t.congTinhLuong) + '</td></tr>' +
-          '<tr><td>Đi làm / phép / cộng thêm</td><td class="so">' + phay(t.congThucTe + t.congNghiChung) + ' / ' + phay(t.congPhep) + ' / ' + phay(t.congCongThem) + '</td></tr>' +
-          '<tr><td>Trễ và về sớm</td><td class="so">' + t.soLuotTre + ' lượt</td></tr>' +
-          '<tr><td>Vắng · nghỉ đột xuất</td><td class="so">' + t.vang + ' · ' + t.soNghiDotXuat + '</td></tr>' +
-          '<tr><td>Tiền phạt</td><td class="so' + (t.tongPhat ? ' xau' : '') + '">' + tien(t.tongPhat) + '</td></tr>' +
-          '<tr><td>Giờ vượt</td><td class="so">' + phutChu(t.phutVuot) + '</td></tr>' +
-          (t.choDuyet ? '<tr><td>Chờ duyệt giải trình</td><td class="so xau">' + t.choDuyet + ' ngày</td></tr>' : '') +
-          '</table></div>';
-      }).join('') || '<small>Không có nhân viên chấm công trong tháng này.</small>') + '<small>Số tạm tính.</small>';
-    });
-  }).catch(function(e){
-    if (e.hetPhien) return loiQuanLy(e, function(){ manQuanLy(); });
-    el('th').innerHTML = '<p class="xau">' + esc(e.message) + '</p>';
-  });
+/* tổng hợp tháng (07/12/2026: tách khỏi trang quản lý thành màn riêng để có đường quay lại) */
+function manThang(thang){
+  var phien = docLS('dpqQL');
+  if (!phien) return formQuanLy('ql', function(){ manThang(thang); });
+  if (!el('th')) ve(the('Đang tính…', '')); else el('th').innerHTML = '<small>Đang tính…</small>';
+  goi({ viec: 'ql_thang', phien: phien, thang: thang || '' }, 90000).then(function(r){
+    ve('<div class="dau"><small>Quản lý</small><h1>Tổng hợp tháng</h1><input id="thang" type="month" value="' + esc(r.thang) + '" aria-label="Chọn tháng"></div><div class="c" id="th"></div>');
+    el('thang').onchange = function(){ if (el('thang').value) manThang(el('thang').value); };
+    var canh = r.nguoi.some(function(x){ return x.tong.chuaChinhThuc; }) ? '<div class="bao canh">Tháng chạy thử: ngày không quét chưa bị tính vắng.</div>' : '';
+    el('th').innerHTML = canh + (r.nguoi.map(function(x){
+      var t = x.tong;
+      return '<div class="hang"><b>' + esc(x.hoTen) + '</b> (' + esc(x.maNV) + ')<table>' +
+        '<tr><td>Công tính lương</td><td class="so">' + phay(t.congTinhLuong) + '</td></tr>' +
+        '<tr><td>Đi làm / phép / cộng thêm</td><td class="so">' + phay(t.congThucTe + t.congNghiChung) + ' / ' + phay(t.congPhep) + ' / ' + phay(t.congCongThem) + '</td></tr>' +
+        '<tr><td>Trễ và về sớm</td><td class="so">' + t.soLuotTre + ' lượt</td></tr>' +
+        '<tr><td>Vắng · nghỉ đột xuất</td><td class="so">' + t.vang + ' · ' + t.soNghiDotXuat + '</td></tr>' +
+        '<tr><td>Tiền phạt</td><td class="so' + (t.tongPhat ? ' xau' : '') + '">' + tien(t.tongPhat) + '</td></tr>' +
+        '<tr><td>Giờ vượt</td><td class="so">' + phutChu(t.phutVuot) + '</td></tr>' +
+        (t.choDuyet ? '<tr><td>Chờ duyệt giải trình</td><td class="so xau">' + t.choDuyet + ' ngày</td></tr>' : '') +
+        '</table></div>';
+    }).join('') || '<small>Không có nhân viên chấm công trong tháng này.</small>') + '<small>Số tạm tính.</small>';
+  }).catch(function(e){ loiQuanLy(e, function(){ manThang(thang); }); });
 }
 
 /* ---------- bảng lương ---------- */
@@ -1176,7 +1243,17 @@ function manQr(){
   if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function(){});
 }
 
+/* thanh quay lại luôn nổi trên đầu mọi màn phụ: app ghim ra màn hình chính không có nút Back của trình duyệt */
+(function(){
+  var chinh = [location.pathname, 'Trang chính'], ql = ['?man=ql', 'Quản lý'];
+  var x = { ql: [chinh, 'Quản lý'], luong: [ql, 'Bảng lương'], nv: [ql, 'Nhân viên'], don: [ql, 'Lịch sử đơn'], th: [ql, 'Tổng hợp tháng'],
+    qr: [docLS('dpqQL') ? ql : chinh, 'Màn hình QR'], toi: [chinh, 'Công của tôi'] }[TS.get('man')];
+  if (!x) return;
+  el('lui').innerHTML = '<div><a href="' + x[0][0] + '">' + x[0][1] + '</a><b>' + x[1] + '</b></div>';
+  el('lui').hidden = false;
+})();
 if (TS.get('man') === 'ql') manQuanLy();
+else if (TS.get('man') === 'th') manThang();
 else if (TS.get('man') === 'luong') manLuong();
 else if (TS.get('man') === 'nv') manNV();
 else if (TS.get('man') === 'qr') manQr();
