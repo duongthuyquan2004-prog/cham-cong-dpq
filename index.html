@@ -25,6 +25,19 @@ main{max-width:480px;margin:0 auto}
 #lui a::before{content:'\2039';font-size:28px;line-height:1;margin:-4px 6px 0 0}
 #lui b{flex:1;text-align:right;color:var(--mo);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sua{border-top:1px dashed var(--vien);padding:2px 0 14px}
+/* màn kết quả chấm công (10/12/2026) */
+.kq{text-align:center;padding:26px 16px 18px}
+.kq svg{width:96px;height:96px;display:block;margin:0 auto 10px}
+.kq circle{fill:none;stroke-width:5;stroke-dasharray:283;stroke-dashoffset:283;animation:ve .5s ease-out forwards}
+.kq path{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80;animation:ve .35s .45s ease-out forwards}
+.kq.ok svg{color:var(--tot)}.kq.trung svg{color:var(--xanh)}.kq.loi svg{color:var(--loi)}
+.kq svg *{stroke:currentColor}
+@keyframes ve{to{stroke-dashoffset:0}}
+.kq h1{font-size:21px;line-height:1.3}.kq.ok h1{color:var(--tot)}.kq.trung h1{color:var(--xanh)}.kq.loi h1{color:var(--loi)}
+.kq .gio{font-size:44px;font-weight:800;line-height:1.1;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.kq .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+.kq .chips .nhan{font-size:14px;padding:5px 12px}
+@media (prefers-reduced-motion:reduce){.kq circle,.kq path{animation:none;stroke-dashoffset:0}}
 main.rong{max-width:720px}
 .c{background:#fff;border:1px solid var(--vien);border-radius:14px;padding:16px;margin-bottom:12px}
 h1{font-size:20px;font-weight:700;line-height:1.3}
@@ -530,6 +543,14 @@ function toaDo(){
       function(){ tra({}); }, { maximumAge: 60000, timeout: 3500 });
   });
 }
+/* màn kết quả: tích xanh khi đã ghi nhận, i xanh dương khi quét trùng, X đỏ khi không ghi được */
+var DAU_KQ = { ok: '<path d="M30 52l14 14 27-30"/>', trung: '<path d="M50 44v26M50 31v1"/>', loi: '<path d="M36 36l28 28M64 36L36 64"/>' };
+function manKetQua(kieu, tieuDe, than){
+  ve('<div class="c kq ' + kieu + '" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/>' + DAU_KQ[kieu] + '</svg>' +
+    '<h1>' + tieuDe + '</h1>' + (than || '') + '</div>' + (kieu === 'loi' ? '' : NUT_TOI) + NUT_CHINH + CHAN);
+  /* rung nhẹ (Android); trình duyệt chỉ cho rung sau khi người dùng đã chạm vào trang */
+  if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(kieu === 'ok' ? 60 : [60, 80, 60]); } catch (e) {} }
+}
 function cham(khoa, t){
   ve(the('Đang chấm công…', ''));
   /* gửi ngay khi có toạ độ, tối đa 4 giây, để mã QR không quá hạn */
@@ -538,17 +559,19 @@ function cham(khoa, t){
   }).then(function(r){
     history.replaceState(null, '', location.pathname);
     if (r.kq === 'ThietBiLa') return manTrangThai(khoa, { tb: r.tb, hoTen: '' });
-    if (r.kq === 'TokenHetHan') return ve(the('Mã QR đã hết hạn', 'loi', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>' + NUT_CHINH) + CHAN);
-    if (r.kq === 'NgoaiVung') return ve(the('Ngoài khu vực văn phòng', 'loi', '<p>Bật định vị và thử lại tại văn phòng.</p>' + NUT_CHINH) + CHAN);
-    if (r.kq === 'Trung') return ve(the('Đã ghi nhận lúc ' + esc(r.gio), 'canh', '<p>' + esc(r.hoTen) + ', lượt quét này không tính thêm.</p>' + NUT_CHINH) + CHAN);
-    var vao = r.loai === 'VAO' || r.loai === 'CHIEU', xau = r.tre > 0 || r.som > 0 || r.thieuVao;
-    var dong = vao ? (r.tre ? 'Trễ ' + phutChu(r.tre) : 'Đúng giờ')
-      : (r.som ? 'Về sớm ' + phutChu(r.som) : r.vuot ? 'Giờ vượt hôm nay ' + phutChu(r.vuot) : 'Đúng giờ');
-    if (r.thieuVao) dong += '. Hôm nay còn thiếu lượt ' + ((r.thieu || []).join(', ') || 'VÀO');
-    if (r.luotThang) dong += '. Lượt trễ/về sớm thứ ' + r.luotThang + ' trong tháng';
-    var tenLuot = r.loai === 'CHIEU' ? 'VÀO CHIỀU ' : r.loai === 'VAO' ? 'VÀO ' : 'RA ';
-    ve(the(tenLuot + esc(r.gio) + '<br>' + esc(dong), xau ? 'canh' : 'ok',
-      '<p style="text-align:center">' + esc(r.hoTen) + '</p>' + (!vao && r.som ? '<small>Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : '') + NUT_TOI + NUT_CHINH) + CHAN);
+    if (r.kq === 'TokenHetHan') return manKetQua('loi', 'Mã QR đã hết hạn', '<p>Quét lại mã đang hiện trên màn hình ở văn phòng.</p>');
+    if (r.kq === 'NgoaiVung') return manKetQua('loi', 'Ngoài khu vực văn phòng', '<p>Bật định vị và thử lại tại văn phòng.</p>');
+    if (r.kq === 'Trung') return manKetQua('trung', 'Đã ghi nhận trước đó', '<div class="gio">' + esc(r.gio) + '</div><p>' + esc(r.hoTen) + '</p><small>Lượt quét này không tính thêm.</small>');
+    var ten = { VAO: 'VÀO', CHIEU: 'VÀO CHIỀU', RA: 'RA' }[r.loai] || 'chấm công';
+    var chip = [];
+    if (r.loai === 'RA') chip.push(r.som ? nhan('Về sớm ' + phutChu(r.som), 'n-canh') : r.vuot ? nhan('Giờ vượt ' + phutChu(r.vuot), 'n-tot') : nhan('Đúng giờ', 'n-tot'));
+    else chip.push(r.tre ? nhan('Trễ ' + phutChu(r.tre), 'n-canh') : nhan('Đúng giờ', 'n-tot'));
+    if (r.thieuVao) chip.push(nhan('Còn thiếu lượt ' + ((r.thieu || []).join(', ') || 'vào'), 'n-loi'));
+    if (r.luotThang) chip.push(nhan('Lượt trễ, về sớm thứ ' + r.luotThang + ' trong tháng', 'n-canh'));
+    var d = new Date(Date.now() + 7 * 3600e3), ngay = THU[d.getUTCDay()] + ', ' + ngayVN(d.toISOString().slice(0, 10));
+    manKetQua('ok', 'Đã chấm công ' + ten + ' thành công', '<div class="gio">' + esc(r.gio) + '</div><small>' + esc(ngay) + '</small>' +
+      '<p style="margin-top:8px;font-weight:600">' + esc(r.hoTen) + '</p><div class="chips">' + chip.join('') + '</div>' +
+      (r.loai === 'RA' && r.som ? '<small style="margin-top:10px">Quét lại khi thật sự ra về: lượt sau cùng được tính.</small>' : ''));
   });
 }
 function manNhanVien(){
