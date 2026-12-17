@@ -190,7 +190,18 @@ function khoaMay(){
 }
 
 /* ---------- gọi máy chủ: không kèm cookie nên không dính tài khoản Google trên máy ---------- */
+/* 17/12/2026: mở app và chấm công chạy ở Cloudflare (nhanh hơn); Cloudflare lỗi hay chưa làm được việc đó thì gọi Apps Script như cũ */
+var CF = 'https://dpq-cham-cong.duongthuyquan2004.workers.dev/', VIEC_CF = { trang_thai: 1, cham: 1 };
 function goi(d, cho){
+  if (!CF || !VIEC_CF[d.viec]) return goiAS(d, cho);
+  var dung = new AbortController(), hen = setTimeout(function(){ dung.abort(); }, 8000);
+  return fetch(CF, { method: 'POST', body: JSON.stringify(d), credentials: 'omit', signal: dung.signal })
+    .then(function(r){ if (r.status !== 200) throw 0; return r.json(); })
+    .then(function(j){ clearTimeout(hen); if (!j.ok) { var e = new Error(j.loi || 'Máy chủ từ chối'); e.hetPhien = j.hetPhien; e.tuCF = 1; throw e; } return j; },
+      function(){ clearTimeout(hen); return goiAS(d, cho); })
+    ;
+}
+function goiAS(d, cho){
   var dung = new AbortController(), hen = setTimeout(function(){ dung.abort(); }, cho || 40000);
   return fetch(API, { method: 'POST', body: JSON.stringify(d), credentials: 'omit', redirect: 'follow', signal: dung.signal })
     .then(function(r){ if (!r.ok) throw new Error('Máy chủ báo mã ' + r.status); return r.json(); })
