@@ -306,6 +306,8 @@ var VAPID = 'BOFnfaxWwzItj9pOPgqOVLBpJabXhWJuO1G6OyuPlnxr4yb784gYWnHQaZmgQ_1sY0Z
 var FB_URL = 'https://www.gstatic.com/firebasejs/10.12.2/';
 var LA_IOS = /iPhone|iPad/.test(UA);
 var CO_DAY = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+/* 18/12/2026: đăng ký sw.js ngay khi mở để máy lưu sẵn trang (mở app nhanh) */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
 function napScript(src){
   return new Promise(function(ok, hong){
     var s = document.createElement('script'); s.src = src; s.onload = ok;
@@ -318,7 +320,7 @@ function napFirebase(){
   if (window.firebase && firebase.messaging) return Promise.resolve();
   return napScript(FB_URL + 'firebase-app-compat.js').then(function(){ return napScript(FB_URL + 'firebase-messaging-compat.js'); });
 }
-/* mã nhận thông báo của máy này (đã được cho phép thông báo). sw.js chỉ hiện thông báo, không lưu trang. */
+/* mã nhận thông báo của máy này (đã được cho phép thông báo). */
 function layMaNhan(){
   return navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; })
     .then(function(reg){
