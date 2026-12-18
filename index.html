@@ -191,7 +191,7 @@ function khoaMay(){
 
 /* ---------- gọi máy chủ: không kèm cookie nên không dính tài khoản Google trên máy ---------- */
 /* 17/12/2026: mở app và chấm công chạy ở Cloudflare (nhanh hơn); Cloudflare lỗi hay chưa làm được việc đó thì gọi Apps Script như cũ */
-var CF = 'https://dpq-cham-cong.duongthuyquan2004.workers.dev/', VIEC_CF = { trang_thai: 1, cham: 1 };
+var CF = 'https://dpq-cham-cong.duongthuyquan2004.workers.dev/', VIEC_CF = { trang_thai: 1, cham: 1, nv_thang: 1, nv_xin_nghi: 1, nv_giai_trinh: 1, nv_ung_luong: 1, nv_huy_don: 1 };
 function goi(d, cho){
   if (!CF || !VIEC_CF[d.viec]) return goiAS(d, cho);
   var dung = new AbortController(), hen = setTimeout(function(){ dung.abort(); }, 8000);
